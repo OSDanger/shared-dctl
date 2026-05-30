@@ -6,9 +6,13 @@ Right now, these DCTLs are shared in encrypted form, meaning you can use them bu
 I’m considering making parts of this library fully open-source in the future.
 If that happens, the repo will be updated with source code, documentation, and a clear licensing model.
 
+___
+
 ## Disclaimer
 
 These tools are provided as-is, without warranty or guarantee of fitness for any particular purpose. They were built for my personal grading workflow and are used daily in professional work, but they are not shipped as “production-certified” software. Portions of the implementation are AI-assisted.
+
+___
 
 ## License
 
@@ -16,7 +20,11 @@ Currently no license is granted for modification or redistribution of the encryp
 You are free to download and use them in your grading projects.
 An open-source license (likely MIT or Apache 2.0) may be added in the future if the source is released.
 
+___
+
 ## Included DCTLs
+
+___
 
 ### OSD Transform
 
@@ -49,9 +57,13 @@ Beyond color space management, OSD Transform also includes a scene refered false
 * Yellow: 2 stops under Red
 * Red: user-defined “highlight ceiling” range
 
+___
+
 ### OSD Contrast
 
 OSD Contrast uses a cubic spline curve to shape contrast around a pivot point. When AutoSlope is enabled, the tool automatically adjusts the curve’s transitions to keep highlight and shadow slopes balanced. A Preserve Saturation slider lets you control how much color saturation is affected by contrast adjustments.
+
+___
 
 ### OSD Halation
 
@@ -67,10 +79,14 @@ A future version may include gamut-aware processing to ensure consistent behavio
 Two quality modes are available: Performance for speed, and Precision for smoother results.
 The effect itself can become GPU-intensive at higher intensity values, even in Performance mode.
 
+___
+
 ### Coming Soon – OSD Balance
 
 A lightweight DCTL for quick image balancing.
 It includes an Exposure control, a Contrast slider (with optional saturation preservation), and straightforward Temperature and Tint adjustments based on linear gain operations.
+
+___
 
 ### Coming Soon - OSD Film Grain
 
