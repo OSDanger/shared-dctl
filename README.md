@@ -4,7 +4,7 @@ A collection of my personal DCTLs that I’m making available to the community.
 Right now, these DCTLs are shared in encrypted form, meaning you can use them but not access the source code.
 
 I’m considering making parts of this library fully open-source in the future.
-If that happens, the repo will be updated with source code, documentation, and a clear licensing model.
+If that happens, the repo will be updated with source code and documentation.
 
 ___
 
@@ -16,9 +16,11 @@ ___
 
 ## License
 
-Currently no license is granted for modification or redistribution of the encrypted DCTLs.
-You are free to download and use them in your grading projects.
-An open-source license (likely MIT or Apache 2.0) may be added in the future if the source is released.
+This project is released under the [MIT License](LICENSE).
+
+Portions of this project are derived from third-party work — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+The DCTLs are currently shipped in encrypted form, so the source isn’t available yet — but the license is already MIT.
 
 ___
 
