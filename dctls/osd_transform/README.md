@@ -16,8 +16,8 @@ A white paper with the full specification will eventually be released.
 
 ### Input / Output
 
-- **Input Gamut** and **Input Curve** — what comes into the node.
-- **Output Gamut** and **Output Curve** — what goes out of it.
+- **Input Gamut** and **Input Curve**: what comes into the node.
+- **Output Gamut** and **Output Curve**: what goes out of it.
 
 Available Gamuts in *v2.5* : OSD Wide Gamut, DaVinci Wide Gamut, ACES AP0, ACES AP1, Apple Wide Gamut, ARRI Wide Gamut 3, ARRI Wide Gamut 4, BMD Wide Gamut Gen 4/5, Canon Cinema Gamut, DJI D-Gamut, DJI D-Gamut2, FilmLight E-Gamut, Fujifilm F-Gamut C, REDWideGamutRGB, Sony S-Gamut, Sony S-Gamut3, Sony S-Gamut3.Cine, Sony Venice S-Gamut3.Cine, P3-D65, Rec.709, Rec.2020, XYZ.
 
@@ -25,8 +25,8 @@ Available Curves in *v2.5*: OSD Log8P413, DaVinci Intermediate, ACEScct, Apple L
 
 ### DRT Mode
 
-- **Native (No Tone Mapping)** — a straight transform.
-- **DaVinci RCM (Tone Mapping)** — adds a display render transform for Rec.709 and P3-D65 displays, with gamma 2.2, 2.4 or 2.6. Work is in progress on the SMPTE ST2084 PQ curve for HDR.
+- **Native (No Tone Mapping)**: a straight transform.
+- **DaVinci RCM (Tone Mapping)**: adds a display render transform for Rec.709 and P3-D65 displays, with gamma 2.2, 2.4 or 2.6. Work is in progress on the SMPTE ST2084 PQ curve for HDR.
 
 ### CAT Method
 
@@ -44,23 +44,42 @@ Limits values that fall outside the normal range.
 
 Turns the node into a generator, which is handy for setup and for checking a pipeline.
 
-- **INFO** — false color legend, signal 0-100% gradient, license line.
-- **False color pages** — Mids Only, SDR (Red +6 / +7 stops), HDR (Red +8 / +9 / +10 stops).
-- **Exposure Strip** — 17 patches, −6 to +10 stops.
-- **Exposure Strip Extended** — 21 patches, −8 to +12 stops.
+- **INFO**: false color legend, signal 0-100% gradient, license line.
+- **False color pages**: Mids Only, SDR (Red +6 / +7 stops), HDR (Red +8 / +9 / +10 stops).
+- **Exposure Strip**: 17 patches, −6 to +10 stops.
+- **Exposure Strip Extended**: 21 patches, −8 to +12 stops.
 - **Signal 0-100%** 
 - **18% Gray Solid**.
-- **Guides** — Center Cross, Rule of Thirds, Horizon Grid.
+- **Guides**: Center Cross, Rule of Thirds, Horizon Grid.
 
 ## False color legend
 
 A scene-referred overlay, mapped in stops of light:
 
-- Purple — −6 stops
-- Blue — −4 stops
-- Green — 0 stop (middle gray)
-- Pink — +1 stop
-- Yellow — 2 stops under Red
-- Red — user-defined "highlight ceiling" range
+- Purple: −6 stops
+- Blue: −4 stops
+- Green: 0 stop (middle gray)
+- Pink: +1 stop
+- Yellow: 2 stops under Red
+- Red: user-defined "highlight ceiling" range
 
-The false color is scene-referred, not display-referred. It tells you where the light is in the s
+The false color is scene-referred, not display-referred. It tells you where the light is in the scene, not what the display is doing with it.
+
+## Requirements
+
+- DaVinci Resolve **Studio**: custom DCTLs don't load in the free version.
+- Built and tested on: DaVinci Resolve Studio 21.1.
+
+## Install
+
+1. Copy the `.dctl` or `.dctle` file from this folder into your Resolve DCTL folder. As with every DCTL in this repo, **drop the last `.0` from the filename** (e.g. `v2.0.0` → `v2.0`), see the note in the repo root README.
+2. Restart Resolve.
+3. Color page → OpenFX → DCTL → [DCTL NAME].
+
+## Source & License
+
+For now, this DCTL is shipped **encrypted** (`.dctle`): you can use it, but the source isn't included. It is **closed source for the time being**.
+
+The plan is to release the source in an upcoming iteration, under the MIT License, once I've had time to clean it up, there's no fixed date yet. In the meantime it's provided as-is, without warranty, for use and testing.
+
+See the repo root README for more on licensing.

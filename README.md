@@ -41,8 +41,10 @@ ___
 
 ## License
 
-This project is released under the [MIT License](LICENSE).
+This project is released under the MIT License (see `LICENSE`).
 
-Portions of this project are derived from third-party work: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+**Open-source DCTLs**: some tools ship with their full source and are licensed under the MIT License.
 
-Most of the DCTLs are currently shipped in encrypted form, so the source isn't available yet, but the license is already MIT. **OSD Film Grain** ships with its full source.
+**Encrypted DCTLs**: others are shipped encrypted (`.dctle`): you can use them, but the source isn't included, so they are effectively closed source at this stage. The intent is to release their source under the MIT License in a future iteration. There's no fixed date yet.
+
+Portions of this project are derived from third-party work: see `THIRD_PARTY_NOTICES.md`.

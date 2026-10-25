@@ -84,16 +84,14 @@ Defaults are flat (neutral). Lower the strengths to push grain toward the mids.
 ## Requirements
 
 - DaVinci Resolve **Studio**: custom DCTLs don't load in the free version.
-- Built and tested on: <Resolve Studio version: to fill in>.
+- Built and tested on: DaVinci Resolve Studio 21.1.
 
 ## Install
 
-1. Copy `OSD Film Grain v2.0.0.dctl` into your Resolve DCTL folder. As with every DCTL in this repo, **drop the last `.0` from the filename** (`OSD Film Grain v2.0.dctl`), see the note in the repo root README.
+1. Copy the `.dctl` or `.dctle` file from this folder into your Resolve DCTL folder. As with every DCTL in this repo, **drop the last `.0` from the filename** (e.g. `v2.0.0` → `v2.0`), see the note in the repo root README.
 2. Restart Resolve.
-3. Color page → OpenFX → DCTL → OSD Film Grain v2.0.
+3. Color page → OpenFX → DCTL → [DCTL NAME].
 
-## Notes
+## Source & License
 
-- Grain is scaled against a 1080 reference, with compensation above 1080 so the same settings look consistent between HD and UHD.
-- Every control carries its description as a tooltip inside Resolve.
-- Full source included. MIT license, see the header of the `.dctl` file.
+Full source included. MIT license, see the header of the `.dctl` file.
