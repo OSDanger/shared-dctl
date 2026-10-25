@@ -2,8 +2,7 @@
 
 ### thatcherfreeman/utility-dctls
 
-Portions of OSD Transform v2.5 are derived from
-[utility-dctls](https://github.com/thatcherfreeman/utility-dctls),
+A small portions of OSD Transform v2 are derived from [utility-dctls](https://github.com/thatcherfreeman/utility-dctls),
 Copyright (c) 2023 Thatcher Freeman,
 licensed under the MIT License (text below).
 
