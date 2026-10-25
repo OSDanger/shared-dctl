@@ -84,7 +84,7 @@ Defaults are flat (neutral). Lower the strengths to push grain toward the mids.
 ## Requirements
 
 - DaVinci Resolve **Studio**: custom DCTLs don't load in the free version.
-- Built and tested on: <Resolve Studio version — to fill in>.
+- Built and tested on: <Resolve Studio version: to fill in>.
 
 ## Install
 

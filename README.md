@@ -2,21 +2,20 @@
 
 A collection of my personal DCTLs that I'm making available to the community.
 
+They are built with the idea of being used inside my own color space: OSDwcs (more information and white paper to come soon).
+
 Most of them are shipped **encrypted** (`.dctle`). You can use them, but you can't read the source.
-**OSD Film Grain is now open source** — the full `.dctl` source is included in this repo. More will follow over time.
+**OSD Film Grain is now open source**. The full `.dctl` source is included in this repo. More will follow over time.
 
-___
-
-## Important — read this before you copy a DCTL
 
 > [!IMPORTANT]
 > **When you drop a `.dctl` or `.dctle` into your Resolve DCTL folder, remove the last `.0` from the name.**
 >
 > `OSD Transform v2.5.0.dctle` → `OSD Transform v2.5.dctle`
-
-The last number is only a patch number. For example, going from `v1.0.0` to `v1.0.5` doesn't change how Resolve reads the DCTL, and it doesn't change how the image is rendered. So dropping the `.0` is safe.
-
-It's also just easier to live with. When you keep the full number, every patch release shows up as a brand new DCTL in your list, and the nodes you already have won't see the update. Keep the name short and stable, and the update happens in place.
+>
+> The last number is only a patch number. For example, going from `v1.0.0` to `v1.0.5` doesn't change how Resolve reads the DCTL, and it doesn't change how the image is rendered. So dropping the last `.0` is safe.
+>
+> When you keep the full number, every patch release shows up as a brand new DCTL in your list, and the nodes you already have won't see the update. Keep the name short and stable, and the update happens in place.
 
 ___
 
@@ -24,8 +23,8 @@ ___
 
 | DCTL | Version | What it does |
 |---|---|---|
-| [OSD Transform](dctls/osd_transform/) | v2.4.0 · v2.5.0 | Color space transform, built around my own working space: the OSDwcs. |
-| [OSD Film Grain](dctls/osd_film_grain/) | v2.0.0 — **open source** | A procedural film-grain look, built in a log density domain. Not a scientific film emulation. |
+| [OSD Transform](dctls/osd_transform/) | v2.4.0 · v2.5.0 | Color space transform, built around my own working space: OSDwcs. |
+| [OSD Film Grain](dctls/osd_film_grain/) | v2.0.0: **open source** | A procedural film-grain look, built in a log density domain. Not a scientific film emulation. |
 | [OSD Contrast](dctls/osd_contrast/) | v1.0.0 | Cubic spline contrast around a pivot, with auto slopes. |
 | [OSD Halation](dctls/osd_halation/) | v1.0.0 | Warm film halation glow around the highlights. |
 | [OSD Balance](dctls/osd_balance/) | v1.0.0 | Quick balancing: exposure, contrast, temperature, tint. |
@@ -44,6 +43,6 @@ ___
 
 This project is released under the [MIT License](LICENSE).
 
-Portions of this project are derived from third-party work — see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Portions of this project are derived from third-party work: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Most of the DCTLs are currently shipped in encrypted form, so the source isn't available yet — but the license is already MIT. OSD Film Grain ships with its full source.
+Most of the DCTLs are currently shipped in encrypted form, so the source isn't available yet, but the license is already MIT. **OSD Film Grain** ships with its full source.
