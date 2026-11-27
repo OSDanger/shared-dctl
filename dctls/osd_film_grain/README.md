@@ -42,6 +42,21 @@ Defaults in parentheses.
 - **Chroma Gain R / G / B** *(1.0)*: per-channel strength multiplier. 1.0 = neutral.
 - **Global Seed** *(0)*: varies the grain pattern.
 
+### Grain Size ≈ film formats
+
+Approximate, by-eye landmarks, not a measured mapping. These are the formats I had in mind when I dialled the values.
+
+| Grain Size | ≈ Film format |
+|---|---|
+| **Fine Grain on** + `0.00` | 70mm IMAX (15-perf) |
+| `0.00` | 65mm (5-perf) |
+| `0.30` | Super 35 |
+| `0.50` | Super 16 |
+| `0.70` | Super 8 |
+| `0.80` | Regular 8 |
+
+70mm IMAX is finer than the slider's finest step, so switch **Film Stock → Fine Grain** on to reach it (it also halves the grain size). Above `0.80` the grain is coarser than any of the formats above.
+
 ### Grain Response Curve (stops relative to grey)
 
 Defaults are flat (neutral). Lower the strengths to push grain toward the mids.
