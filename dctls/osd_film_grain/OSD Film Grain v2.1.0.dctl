@@ -1,0 +1,1609 @@
+/*
+MIT License
+
+Copyright (c) 2026  OLIVIER SEGUIN-DANG
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the “Software”), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED “AS IS”, WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+*/
+
+/*
+    OSD Film Grain
+    by Olivier Seguin-Dang
+
+    Version 2.1.0 - 2026-11-27  (build2107)
+*/
+
+// --- UI DEFINITIONS ---
+
+// GROUP: Film Grain Physics
+DEFINE_UI_PARAMS(grain_size, Grain Size, DCTLUI_SLIDER_FLOAT, 0.5, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(grain_str, Grain Strength, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
+DEFINE_UI_PARAMS(grain_soft, Grain Softness, DCTLUI_SLIDER_FLOAT, 0.5, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(grain_aspect_ratio, Grain Aspect Ratio, DCTLUI_SLIDER_FLOAT, 1.0, 0.01, 2.0, 0.01)
+DEFINE_UI_PARAMS(grain_chroma, Grain Chroma, DCTLUI_SLIDER_FLOAT, 0.25, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(sat_density, Chroma Density, DCTLUI_SLIDER_FLOAT, 0.5, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(rgb_balance_r, Chroma Gain R, DCTLUI_SLIDER_FLOAT, 1.0, 0.1, 3.0, 0.01)
+DEFINE_UI_PARAMS(rgb_balance_g, Chroma Gain G, DCTLUI_SLIDER_FLOAT, 1.0, 0.1, 3.0, 0.01)
+DEFINE_UI_PARAMS(rgb_balance_b, Chroma Gain B, DCTLUI_SLIDER_FLOAT, 1.0, 0.1, 3.0, 0.01)
+DEFINE_UI_PARAMS(global_seed, Global Seed, DCTLUI_SLIDER_INT, 0, 0, 1000, 1)
+
+// GROUP: Grain Response Curve (Stops Relative to Grey)
+DEFINE_UI_PARAMS(resp_high_str, Resp. High Strength, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
+DEFINE_UI_PARAMS(resp_high_soft, Resp. High Softness, DCTLUI_SLIDER_FLOAT, 4.0, 0.01, 8.0, 0.01)
+DEFINE_UI_PARAMS(resp_high_offset, Resp. High Offset, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 8.0, 0.1)
+DEFINE_UI_PARAMS(resp_low_str, Resp. Shadow Strength, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 2.0, 0.01)
+DEFINE_UI_PARAMS(resp_low_soft, Resp. Shadow Softness, DCTLUI_SLIDER_FLOAT, 4.0, 0.01, 8.0, 0.01)
+DEFINE_UI_PARAMS(resp_low_offset, Resp. Shadow Offset, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 8.0, 0.1)
+
+// GROUP: Clumping Controls
+DEFINE_UI_PARAMS(clump_str, Clumping Strength, DCTLUI_SLIDER_FLOAT, 0.4, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(clump_dens, Clumping Density, DCTLUI_SLIDER_FLOAT, 0.7, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(clump_ratio, Clumping Size, DCTLUI_SLIDER_FLOAT, 1.0, 0.5, 2.0, 0.1)
+
+// GROUP: Process Zoning Fluctuation
+DEFINE_UI_PARAMS(pz_temp_str, Spatial Zoning Fluctuation, DCTLUI_SLIDER_FLOAT, 0.2, 0.0, 1.0, 0.01)
+DEFINE_UI_PARAMS(pz_spatial_scale, Spatial Zoning Size, DCTLUI_SLIDER_FLOAT, 0.5, 0.1, 5.0, 0.01)
+DEFINE_UI_PARAMS(pz_spatial_mix, Spatial Zoning Impact, DCTLUI_SLIDER_FLOAT, 1.0, 0.0, 3.0, 0.01)
+
+// GROUP: Scanner Noise (Applied in Linear)
+DEFINE_UI_PARAMS(scanner_str, Scanner Noise Strength, DCTLUI_SLIDER_FLOAT, 0.0, 0.0, 1.0, 0.001)
+DEFINE_UI_PARAMS(scanner_size, Scanner Noise Size, DCTLUI_SLIDER_FLOAT, 1.0, 0.5, 2.0, 0.01)
+DEFINE_UI_PARAMS(scanner_chroma, Scanner Chroma, DCTLUI_SLIDER_FLOAT, 0.5, 0.0, 1.0, 0.01)
+
+// GROUP: Checkerbox
+DEFINE_UI_PARAMS(view_resp_curve, View Response Curve, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(view_gray_plate, View Gray Plate, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(view_clump_matte, View Clumping Matte, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(view_zoning_matte, View Zoning Matte, DCTLUI_CHECK_BOX, 0)
+DEFINE_UI_PARAMS(pz_enable, Enable Fluctuation, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(pz_enable_zones, Enable Fluctuation Zoning, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(scanner_use_ratio, Use Aspect Ratio for Scanner, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(seed_mode, Seed Regeneration, DCTLUI_COMBO_BOX, 0, {SEED_IMG_TIME, SEED_IMG_ONLY, SEED_TIME_ONLY, SEED_FREEZE}, {Image + Time, Image Only, Time Only, Frozen Grain})
+DEFINE_UI_PARAMS(lowres_match, LowRes Perceptual Match, DCTLUI_CHECK_BOX, 1)
+DEFINE_UI_PARAMS(pixel_sized_grain, Pixel Sized Grain, DCTLUI_CHECK_BOX, 0)
+
+DEFINE_UI_PARAMS(film_preset, Film Stock, DCTLUI_COMBO_BOX, 0, {GENERIC, FINE_GRAIN, FAST_GRAIN}, {Generic, Fine Grain, Fast Grain})
+
+// GROUP: Color Space Management
+DEFINE_UI_PARAMS(working_curve, Working Curve, DCTLUI_COMBO_BOX, 0, { osdlog8p413, davinciint, acescct, applelog, logc3, logc4, bmdfilmgen5, clog2, clog3, dlog, dlog2, tlog, flog, flog2, log3g10, slog3, gamma22, gamma24, gamma24_tm, gamma26, osdlog, linear }, { OSD Log8P413, DaVinci Intermediate, ACEScct, APPLE Log 1/2, ARRI LogC3, ARRI LogC4, BMD Film Gen 5, CANON Log2, CANON Log3, DJI D-Log, DJI D-Log2, FILMLIGHT T-Log, FUJIFILM F-Log, FUJIFILM F-Log2, RED Log3G10, SONY S-Log3, Gamma 2.2, Gamma 2.4, Gamma 2.4 (Tone Mapped), Gamma 2.6, OSDlog (Legacy), Linear })
+DEFINE_UI_PARAMS(working_gamut, Working Gamut, DCTLUI_COMBO_BOX, 0, { osdwg, dwg, aces_ap0, aces_ap1, applewg, awg3, awg4, bmdwidegamutgen5, canoncinemagamut, dgamut, dgamut2, egamut, fgamutc, redwidegamutrgb, sgamut, sgamut3, sgamut3cine, venicesgamut3cine, p3d65, rec709, rec2020, xyz }, { OSD Wide Gamut, DaVinci Wide Gamut, ACES AP0, ACES AP1, APPLE Wide Gamut, ARRI Wide Gamut 3, ARRI Wide Gamut 4, BMD Wide Gamut Gen 4/5, CANON Cinema Gamut, DJI D-Gamut, DJI D-Gamut2, FILMLIGHT E-Gamut, FUJIFILM F-Gamut C, REDWideGamutRGB, SONY S-Gamut, SONY S-Gamut3, SONY S-Gamut3.Cine, SONY Venice S-Gamut3.Cine, P3-D65, Rec.709, Rec.2020, XYZ })
+
+//TOOLTIP
+DEFINE_UI_TOOLTIP(Grain Size, "Approximate grain size by film format: 0.00 ~ 65mm, 0.30 ~ Super35, 0.50 ~ Super16, 0.70 ~ Super8.")
+DEFINE_UI_TOOLTIP(Grain Strength, "Intensity of the grain effect.")
+DEFINE_UI_TOOLTIP(Grain Softness, "Softness of the grain texture. Progressive and monotone across the full range (contrast-compensated).")
+DEFINE_UI_TOOLTIP(Grain Aspect Ratio, "Squeezes or stretches the grain to match anamorphic lenses. 1.0 is spherical.")
+DEFINE_UI_TOOLTIP(Grain Chroma, "Controls the color intensity of the grain. 0.0 is monochromatic (B&W) grain.")
+DEFINE_UI_TOOLTIP(Chroma Density, "Reduces the density of chromatic grain (based on the grain's own color, not image saturation).")
+DEFINE_UI_TOOLTIP(Chroma Gain R, "Individual strength multiplier for the Red channel. 1.0 = neutral.")
+DEFINE_UI_TOOLTIP(Chroma Gain G, "Individual strength multiplier for the Green channel. 1.0 = neutral.")
+DEFINE_UI_TOOLTIP(Chroma Gain B, "Individual strength multiplier for the Blue channel. 1.0 = neutral.")
+DEFINE_UI_TOOLTIP(Global Seed, "Global random seed. Changing this varies the grain pattern.")
+
+DEFINE_UI_TOOLTIP(Resp. High Strength, "Grain intensity in the highlights.")
+DEFINE_UI_TOOLTIP(Resp. High Softness, "The softness of the highlights strength response curve. Number of stops above mid-gray.")
+DEFINE_UI_TOOLTIP(Resp. High Offset, "The offset of the highlights strength response curve. Number of stops above mid-gray.")
+DEFINE_UI_TOOLTIP(Resp. Shadow Strength, "Grain intensity in the shadows.")
+DEFINE_UI_TOOLTIP(Resp. Shadow Softness, "The softness of the shadows strength response curve. Number of stops below mid-gray.")
+DEFINE_UI_TOOLTIP(Resp. Shadow Offset, "The offset of the shadows strength response curve. Number of stops below mid-gray.")
+
+DEFINE_UI_TOOLTIP(Clumping Strength, "Intensity of the clumping effect. An aesthetic choice, not film science.")
+DEFINE_UI_TOOLTIP(Clumping Density, "Density of the grain clusters. Lower values create clearer gaps between clusters.")
+DEFINE_UI_TOOLTIP(Clumping Size, "Adjusts the size/scale of the clumping effect.")
+
+DEFINE_UI_TOOLTIP(Spatial Zoning Fluctuation, "Intensity of temporal fluctuation (breathing) of grain size and density.")
+DEFINE_UI_TOOLTIP(Spatial Zoning Size, "Size of the spatial zones where fluctuation occurs.")
+DEFINE_UI_TOOLTIP(Spatial Zoning Impact, "Strength of the zoning effect on the grain.")
+
+DEFINE_UI_TOOLTIP(Scanner Noise Strength, "Adds digital scanner noise on top of the film grain.")
+DEFINE_UI_TOOLTIP(Scanner Noise Size, "Size of the scanner noise granules.")
+DEFINE_UI_TOOLTIP(Scanner Chroma, "Controls the color intensity of the scanner noise. 0.0 is monochromatic (B&W) noise.")
+
+DEFINE_UI_TOOLTIP(View Response Curve, "Overlays a HUD graph showing grain response across the exposure range (-8 to +8 stops).")
+DEFINE_UI_TOOLTIP(View Gray Plate, "Replaces image with a grey test plate (ramp + mid-grey) to inspect grain structure.")
+DEFINE_UI_TOOLTIP(View Clumping Matte, "Displays the underlying Worley noise map used for grain clumping.")
+DEFINE_UI_TOOLTIP(View Zoning Matte, "Displays the low-frequency spatial map controlling local fluctuation zones.")
+DEFINE_UI_TOOLTIP(Enable Fluctuation, "Adds organic temporal fluctuation to grain size and density.")
+DEFINE_UI_TOOLTIP(Enable Fluctuation Zoning, "Enables fluctuation to vary spatially across the frame, adding further organic complexity to the grain.")
+DEFINE_UI_TOOLTIP(Use Aspect Ratio for Scanner, "Uncheck to keep scanner noise spherical (digital overlay style) regardless of Grain Aspect Ratio.")
+DEFINE_UI_TOOLTIP(Seed Regeneration, "Controls how the grain seed is generated. Image + Time: varies per shot and per frame. Image Only: varies per shot, frozen in time. Time Only: varies per frame, same pattern for all shots. Frozen Grain: completely static.")
+DEFINE_UI_TOOLTIP(LowRes Perceptual Match, "Reduces grain strength at low resolution only (HD/2K) when Grain Size is small enough to fall under the pixel grid. Keeps HD looking like UHD. No effect at UHD or 8K.")
+DEFINE_UI_TOOLTIP(Pixel Sized Grain, "Disables resolution scaling. Grain maps 1:1 to screen pixels.")
+DEFINE_UI_TOOLTIP(Film Stock, "Quick starting points for different film stocks.")
+
+
+DEFINE_UI_TOOLTIP(Working Curve, "Select the Color Space Gamma/Curve.")
+DEFINE_UI_TOOLTIP(Working Gamut, "Select the Color Space Gamut/Primaries.")
+
+
+// --------------------------------------------------------------------------------
+// --- CORE CONSTANTS & HELPERS ---------------------------------------------------
+// --------------------------------------------------------------------------------
+
+__CONSTANT__ float REF_HEIGHT = 1080.0f;
+__CONSTANT__ float LOG8P413_PIVOT = 0.413f;
+__CONSTANT__ float LOG8P413_STOP_SCALE = 0.058651026393f;
+
+// --- LOW-RESOLUTION GRAIN COMPENSATION ---
+// At HD/2K a small Grain Size puts the grain cell under the pixel grid, so the
+// field is point-sampled below its Nyquist (aliasing) and reads harsher than the
+// SAME relative setting at UHD/8K. This reduces the strength there, ONLY below
+// LOWRES_RES_MAX resolution (HD/2K = 1.0, UHD = 2.0, 8K = 4.0).
+//   factor = clamp(cell_px / LOWRES_CELL_REF, LOWRES_FMIN, 1.0)
+__CONSTANT__ float LOWRES_RES_MAX = 1.5f;    // apply only below this resolution_scale_factor
+__CONSTANT__ float LOWRES_CELL_REF = 2.0f;   // cell (px) at/above which the grain is fully resolvable
+__CONSTANT__ float LOWRES_FMIN = 0.70f;      // strength factor at the smallest cell (tune in Resolve)
+
+// --- SOFTNESS FILTER ---
+// 5x5 separable Gaussian low-pass of the grain field, active above softness 0.5.
+// Why 5x5 and not 3x3: a 3-tap kernel has a NULL at ~0.31 c/cell and RE-PASSES
+// high frequencies once its spacing grows past ~0.8 cell, injecting a visible
+// lattice pattern into the grain. The 5x5 response stays monotone up to spacing
+// 1.0 cell (support +/-2 cells): stronger softness, no artifact.
+__CONSTANT__ float SOFT_SPACING_MAX = 1.0f;    // max tap spacing, in grain-cell units
+__CONSTANT__ float SOFT_G0 = 1.00000000f;             // exp(0.0)
+__CONSTANT__ float SOFT_G1 = 0.60653066f;      // exp(-0.5)
+__CONSTANT__ float SOFT_G2 = 0.13533528f;      // exp(-2.0)
+__CONSTANT__ float SOFT_GS = 2.48373188f;      // G0 + 2*G1 + 2*G2
+__CONSTANT__ float SOFT_GS2 = 6.16892405f;    // SOFT_GS * SOFT_GS
+
+// --- SOFTNESS CONTRAST COMPENSATION ---
+// Calibrated so perceived grain contrast stays flat across the whole Softness range.
+// softness <= 0.5 : 1.0 + softness  (identical to v2.0.0)
+// softness  > 0.5 : quartic that cancels the measured contrast loss of the
+//                   5x5 softness filter (continuous at 0.5, = 1.5).
+__CONSTANT__ float SOFT_COMP_A = 1.5f;          // t^0
+__CONSTANT__ float SOFT_COMP_B = 1.44508445f;   // t^1
+__CONSTANT__ float SOFT_COMP_C = -1.10574680f;  // t^2
+__CONSTANT__ float SOFT_COMP_D = 5.44251244f;   // t^3
+__CONSTANT__ float SOFT_COMP_E = -3.13222009f;  // t^4
+
+// Auto-Seeder Sampling Coordinates
+#define SEED_POS_A_X 500
+#define SEED_POS_A_Y 500
+#define SEED_POS_B_X 200
+#define SEED_POS_B_Y 200
+
+// --- SCALAR MATH HELPERS ---
+__DEVICE__ float fract_f(float x) { return x - _floorf(x); }
+
+__DEVICE__ float smoothstep_f(float edge0, float edge1, float x) {
+    float t = _clampf((x - edge0) / (edge1 - edge0), 0.0f, 1.0f);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+__DEVICE__ float mix_f(float x, float y, float a) { return x * (1.0f - a) + y * a; }
+
+// --- MATRIX TYPES & MATH ---
+typedef struct { float3 c0, c1, c2; } mat3;
+__DEVICE__ mat3 make_mat3(float3 A, float3 B, float3 C) { mat3 out; out.c0 = A; out.c1 = B; out.c2 = C; return out; }
+__DEVICE__ float3 mult_f3_f33(float3 In, mat3 A) { return make_float3(In.x*A.c0.x + In.y*A.c1.x + In.z*A.c2.x, In.x*A.c0.y + In.y*A.c1.y + In.z*A.c2.y, In.x*A.c0.z + In.y*A.c1.z + In.z*A.c2.z); }
+__DEVICE__ mat3 mult_f33_f33(mat3 A, mat3 B) { return make_mat3(
+    make_float3(A.c0.x*B.c0.x + A.c0.y*B.c1.x + A.c0.z*B.c2.x, A.c0.x*B.c0.y + A.c0.y*B.c1.y + A.c0.z*B.c2.y, A.c0.x*B.c0.z + A.c0.y*B.c1.z + A.c0.z*B.c2.z),
+    make_float3(A.c1.x*B.c0.x + A.c1.y*B.c1.x + A.c1.z*B.c2.x, A.c1.x*B.c0.y + A.c1.y*B.c1.y + A.c1.z*B.c2.y, A.c1.x*B.c0.z + A.c1.y*B.c1.z + A.c1.z*B.c2.z),
+    make_float3(A.c2.x*B.c0.x + A.c2.y*B.c1.x + A.c2.z*B.c2.x, A.c2.x*B.c0.y + A.c2.y*B.c1.y + A.c2.z*B.c2.y, A.c2.x*B.c0.z + A.c2.y*B.c1.z + A.c2.z*B.c2.z)); }
+__DEVICE__ mat3 mult_diag_f33(float3 diag, mat3 A) { return make_mat3(A.c0 * diag.x, A.c1 * diag.y, A.c2 * diag.z); }
+__DEVICE__ mat3 invert_f33(mat3 A) {
+    float det = A.c0.x * (A.c2.z * A.c1.y - A.c1.z * A.c2.y) + A.c0.y * (A.c1.z * A.c2.x - A.c2.z * A.c1.x) + A.c0.z * (A.c1.x * A.c2.y - A.c1.y * A.c2.x);
+    if (_fabs(det) < 1e-10f) return make_mat3(make_float3(1,0,0), make_float3(0,1,0), make_float3(0,0,1));
+    float invDet = 1.0f / det;
+    return make_mat3(
+        make_float3((A.c2.z * A.c1.y - A.c1.z * A.c2.y) * invDet, (A.c0.z * A.c2.y - A.c2.z * A.c0.y) * invDet, (A.c1.z * A.c0.y - A.c0.z * A.c1.y) * invDet),
+        make_float3((A.c1.z * A.c2.x - A.c2.z * A.c1.x) * invDet, (A.c2.z * A.c0.x - A.c0.z * A.c2.x) * invDet, (A.c0.z * A.c1.x - A.c1.z * A.c0.x) * invDet),
+        make_float3((A.c1.x * A.c2.y - A.c2.x * A.c1.y) * invDet, (A.c2.x * A.c0.y - A.c0.x * A.c2.y) * invDet, (A.c0.x * A.c1.y - A.c1.x * A.c0.y) * invDet));
+}
+
+// --- WHITE POINTS & CAT ---
+__CONSTANT__ float2 aceswhite_xy = { 0.32168f, 0.33767f };
+__CONSTANT__ float2 d65white_xy = { 0.31270f, 0.32900f };
+__CONSTANT__ mat3 cone_resp_mat_bradford = { {0.8951f, -0.7502f, 0.0389f}, {0.2664f, 1.7135f, -0.0685f}, {-0.1614f, 0.0367f, 1.0296f} };
+__CONSTANT__ mat3 cone_resp_mat_cat02 = { {0.7328f, -0.7036f, 0.0030f}, {0.4296f, 1.6975f, 0.0136f}, {-0.1624f, 0.0061f, 0.9834f} };
+
+__DEVICE__ float3 xyY_2_XYZ(float3 xyY) { float y = _fmaxf(xyY.y, 1e-10f); return make_float3(xyY.x * xyY.z / y, xyY.z, (1.0f - xyY.x - xyY.y) * xyY.z / y); }
+__DEVICE__ float2 get_white_point(int gamut) { return (gamut == aces_ap0 || gamut == aces_ap1) ? aceswhite_xy : d65white_xy; }
+
+__DEVICE__ float3 apply_cat_cst(float3 rgb, int in_gamut, int out_gamut) {
+    float2 in_xy = get_white_point(in_gamut);
+    float2 out_xy = get_white_point(out_gamut);
+    if (_fabs(in_xy.x - out_xy.x) < 1e-5f) return rgb;
+
+    bool use_bradford = (in_gamut == redwidegamutrgb || in_gamut == rec709 || in_gamut == rec2020 || in_gamut == p3d65 || out_gamut == redwidegamutrgb || out_gamut == rec709 || out_gamut == rec2020 || out_gamut == p3d65);
+    mat3 cone = use_bradford ? cone_resp_mat_bradford : cone_resp_mat_cat02;
+
+    float3 in_XYZ = xyY_2_XYZ(make_float3(in_xy.x, in_xy.y, 1.0f));
+    float3 out_XYZ = xyY_2_XYZ(make_float3(out_xy.x, out_xy.y, 1.0f));
+    float3 in_cone = mult_f3_f33(in_XYZ, cone);
+    float3 out_cone = mult_f3_f33(out_XYZ, cone);
+    float3 ratio = make_float3(out_cone.x/in_cone.x, out_cone.y/in_cone.y, out_cone.z/in_cone.z);
+
+    mat3 cat_mat = mult_f33_f33(cone, mult_diag_f33(ratio, invert_f33(cone)));
+    return mult_f3_f33(rgb, cat_mat);
+}
+
+// --- TONE MAPPING ENGINE (DaVinci RCM Style) ---
+
+// Computes roll-off constants a and b for input/output nits adaptation.
+__DEVICE__ float2 compute_roll_params(float input_white, float output_white, float adaptation) {
+    float b = (input_white - (adaptation/100.0f)*(input_white/output_white)) / ((input_white/output_white) - 1.0f);
+    float a = output_white / (input_white / (input_white + b));
+    return make_float2(a, b);
+}
+
+__DEVICE__ float3 tonemapping_davinci_forward(float3 rgb) {
+    const float input_white  = 100.0f;
+    const float output_white = 1.0f;
+    float2 ab = compute_roll_params(input_white, output_white, 9.0f);
+    float a = ab.x;
+    float b = ab.y;
+
+    rgb.x = _fminf(rgb.x, input_white);
+    rgb.y = _fminf(rgb.y, input_white);
+    rgb.z = _fminf(rgb.z, input_white);
+
+    rgb.x = a * (rgb.x / (rgb.x + b)) * output_white;
+    rgb.y = a * (rgb.y / (rgb.y + b)) * output_white;
+    rgb.z = a * (rgb.z / (rgb.z + b)) * output_white;
+
+    rgb.x = _clampf(rgb.x, 0.0f, output_white);
+    rgb.y = _clampf(rgb.y, 0.0f, output_white);
+    rgb.z = _clampf(rgb.z, 0.0f, output_white);
+    return rgb;
+}
+
+__DEVICE__ float3 tonemapping_davinci_inverse(float3 rgb) {
+    const float input_white  = 100.0f;
+    const float output_white = 1.0f;
+    float2 ab = compute_roll_params(input_white, output_white, 9.0f);
+    float a = ab.x;
+    float b = ab.y;
+
+    // Apply the inverse rolloff function : x = (y * b) / (a - y)
+
+    rgb.x = (rgb.x * b) / (a - rgb.x);
+    rgb.y = (rgb.y * b) / (a - rgb.y);
+    rgb.z = (rgb.z * b) / (a - rgb.z);
+
+    rgb.x = _clampf(rgb.x, 0.0f, input_white);
+    rgb.y = _clampf(rgb.y, 0.0f, input_white);
+    rgb.z = _clampf(rgb.z, 0.0f, input_white);
+    return rgb;
+}
+
+// --- TRANSFER FUNCTIONS (BOTH DIRECTIONS) ---
+
+// OSD Log8P413
+__DEVICE__ float3 lin_to_osdlog8p413(float3 rgb) {
+    rgb.x = rgb.x >= 0.005625f ? (_log2f(_fmaxf((rgb.x / 0.18f), 1e-10f)) * 0.058651026393f + 0.413f) : (15.042763541364f * (rgb.x - 0.005625f) + 0.119744868035f);
+    rgb.y = rgb.y >= 0.005625f ? (_log2f(_fmaxf((rgb.y / 0.18f), 1e-10f)) * 0.058651026393f + 0.413f) : (15.042763541364f * (rgb.y - 0.005625f) + 0.119744868035f);
+    rgb.z = rgb.z >= 0.005625f ? (_log2f(_fmaxf((rgb.z / 0.18f), 1e-10f)) * 0.058651026393f + 0.413f) : (15.042763541364f * (rgb.z - 0.005625f) + 0.119744868035f);
+    return rgb;
+}
+__DEVICE__ float3 osdlog8p413_to_lin(float3 rgb) {
+    rgb.x = rgb.x >= 0.119744868035f ? _powf(2.f,((rgb.x - 0.413f) / 0.058651026393f)) * 0.18f : (((rgb.x - 0.119744868035f) / 15.042763541364f) + 0.005625f);
+    rgb.y = rgb.y >= 0.119744868035f ? _powf(2.f,((rgb.y - 0.413f) / 0.058651026393f)) * 0.18f : (((rgb.y - 0.119744868035f) / 15.042763541364f) + 0.005625f);
+    rgb.z = rgb.z >= 0.119744868035f ? _powf(2.f,((rgb.z - 0.413f) / 0.058651026393f)) * 0.18f : (((rgb.z - 0.119744868035f) / 15.042763541364f) + 0.005625f);
+    return rgb;
+}
+
+// ACEScct
+__DEVICE__ float3 lin_to_acescct(float3 rgb) {
+    rgb.x = rgb.x > 0.0078125f ? (_log2f(rgb.x) + 9.72f) / 17.52f : 10.54023774f * rgb.x + 0.07290553f;
+    rgb.y = rgb.y > 0.0078125f ? (_log2f(rgb.y) + 9.72f) / 17.52f : 10.54023774f * rgb.y + 0.07290553f;
+    rgb.z = rgb.z > 0.0078125f ? (_log2f(rgb.z) + 9.72f) / 17.52f : 10.54023774f * rgb.z + 0.07290553f;
+    return rgb;
+}
+__DEVICE__ float3 acescct_to_lin(float3 rgb) {
+    rgb.x = rgb.x > 0.15525114f ? _powf(2.0f, rgb.x * 17.52f - 9.72f) : (rgb.x - 0.07290553f) / 10.54023774f;
+    rgb.y = rgb.y > 0.15525114f ? _powf(2.0f, rgb.y * 17.52f - 9.72f) : (rgb.y - 0.07290553f) / 10.54023774f;
+    rgb.z = rgb.z > 0.15525114f ? _powf(2.0f, rgb.z * 17.52f - 9.72f) : (rgb.z - 0.07290553f) / 10.54023774f;
+    return rgb;
+}
+
+// ARRI LogC3
+__DEVICE__ float3 lin_to_logc3(float3 rgb) {
+    rgb.x = rgb.x > 0.010591f ? 0.24719f * _log10f(5.555556f * rgb.x + 0.052272f) + 0.385537f : 5.367655f * rgb.x + 0.092809f;
+    rgb.y = rgb.y > 0.010591f ? 0.24719f * _log10f(5.555556f * rgb.y + 0.052272f) + 0.385537f : 5.367655f * rgb.y + 0.092809f;
+    rgb.z = rgb.z > 0.010591f ? 0.24719f * _log10f(5.555556f * rgb.z + 0.052272f) + 0.385537f : 5.367655f * rgb.z + 0.092809f;
+    return rgb;
+}
+__DEVICE__ float3 logc3_to_lin(float3 rgb) {
+    rgb.x = rgb.x > 0.149658f ? (_powf(10.0f, (rgb.x - 0.385537f) / 0.24719f) - 0.052272f) / 5.555556f : (rgb.x - 0.092809f) / 5.367655f;
+    rgb.y = rgb.y > 0.149658f ? (_powf(10.0f, (rgb.y - 0.385537f) / 0.24719f) - 0.052272f) / 5.555556f : (rgb.y - 0.092809f) / 5.367655f;
+    rgb.z = rgb.z > 0.149658f ? (_powf(10.0f, (rgb.z - 0.385537f) / 0.24719f) - 0.052272f) / 5.555556f : (rgb.z - 0.092809f) / 5.367655f;
+    return rgb;
+}
+
+// ARRI LogC4
+__DEVICE__ float3 lin_to_logc4(float3 rgb) {
+    rgb.x = rgb.x < -0.018057f ? (rgb.x + 0.018057f) / 0.113597f : (_log2f(2231.826f * rgb.x + 64.0f) - 6.0f) / 14.0f * 0.907136f + 0.092864f;
+    rgb.y = rgb.y < -0.018057f ? (rgb.y + 0.018057f) / 0.113597f : (_log2f(2231.826f * rgb.y + 64.0f) - 6.0f) / 14.0f * 0.907136f + 0.092864f;
+    rgb.z = rgb.z < -0.018057f ? (rgb.z + 0.018057f) / 0.113597f : (_log2f(2231.826f * rgb.z + 64.0f) - 6.0f) / 14.0f * 0.907136f + 0.092864f;
+    return rgb;
+}
+__DEVICE__ float3 logc4_to_lin(float3 rgb) {
+    rgb.x = rgb.x < 0.0f ? rgb.x * 0.1135972f - 0.0180569f : (_powf(2.0f, (14.0f * (rgb.x - 0.0928641f) / 0.9071358f + 6.0f)) - 64.0f) / 2231.8263f;
+    rgb.y = rgb.y < 0.0f ? rgb.y * 0.1135972f - 0.0180569f : (_powf(2.0f, (14.0f * (rgb.y - 0.0928641f) / 0.9071358f + 6.0f)) - 64.0f) / 2231.8263f;
+    rgb.z = rgb.z < 0.0f ? rgb.z * 0.1135972f - 0.0180569f : (_powf(2.0f, (14.0f * (rgb.z - 0.0928641f) / 0.9071358f + 6.0f)) - 64.0f) / 2231.8263f;
+    return rgb;
+}
+
+// DaVinci Intermediate
+__DEVICE__ float3 lin_to_davinciint(float3 rgb) {
+    rgb.x = rgb.x <= 0.002624f ? rgb.x * 10.44427f : (_log2f(rgb.x + 0.0075f) + 7.0f) * 0.073292f;
+    rgb.y = rgb.y <= 0.002624f ? rgb.y * 10.44427f : (_log2f(rgb.y + 0.0075f) + 7.0f) * 0.073292f;
+    rgb.z = rgb.z <= 0.002624f ? rgb.z * 10.44427f : (_log2f(rgb.z + 0.0075f) + 7.0f) * 0.073292f;
+    return rgb;
+}
+__DEVICE__ float3 davinciint_to_lin(float3 rgb) {
+    rgb.x = rgb.x <= 0.02740668f ? rgb.x / 10.44426855f : _powf(2.0f, (rgb.x / 0.07329248f) - 7.0f) - 0.0075f;
+    rgb.y = rgb.y <= 0.02740668f ? rgb.y / 10.44426855f : _powf(2.0f, (rgb.y / 0.07329248f) - 7.0f) - 0.0075f;
+    rgb.z = rgb.z <= 0.02740668f ? rgb.z / 10.44426855f : _powf(2.0f, (rgb.z / 0.07329248f) - 7.0f) - 0.0075f;
+    return rgb;
+}
+
+// RED Log3G10
+__DEVICE__ float3 lin_to_log3g10(float3 rgb) {
+    rgb.x = rgb.x > -0.01f ? 0.224282f * _log10f(((rgb.x + 0.01f) * 155.9753f) + 1.0f) : (rgb.x + 0.01f) * 15.1927f;
+    rgb.y = rgb.y > -0.01f ? 0.224282f * _log10f(((rgb.y + 0.01f) * 155.9753f) + 1.0f) : (rgb.y + 0.01f) * 15.1927f;
+    rgb.z = rgb.z > -0.01f ? 0.224282f * _log10f(((rgb.z + 0.01f) * 155.9753f) + 1.0f) : (rgb.z + 0.01f) * 15.1927f;
+    return rgb;
+}
+__DEVICE__ float3 log3g10_to_lin(float3 rgb) {
+    rgb.x = rgb.x > 0.0f ? (_powf(10.0f, rgb.x / 0.224282f) - 1.0f) / 155.975327f - 0.01f : (rgb.x / 15.1927f) - 0.01f;
+    rgb.y = rgb.y > 0.0f ? (_powf(10.0f, rgb.y / 0.224282f) - 1.0f) / 155.975327f - 0.01f : (rgb.y / 15.1927f) - 0.01f;
+    rgb.z = rgb.z > 0.0f ? (_powf(10.0f, rgb.z / 0.224282f) - 1.0f) / 155.975327f - 0.01f : (rgb.z / 15.1927f) - 0.01f;
+    return rgb;
+}
+
+// SONY S-Log3
+__DEVICE__ float3 lin_to_slog3(float3 rgb) {
+    rgb.x = rgb.x >= 0.01125f ? (420.f + _log10f((rgb.x + 0.01f) / 0.19f) * 261.5f) / 1023.f : (rgb.x * (171.21f - 95.f) / 0.01125f + 95.f) / 1023.f;
+    rgb.y = rgb.y >= 0.01125f ? (420.f + _log10f((rgb.y + 0.01f) / 0.19f) * 261.5f) / 1023.f : (rgb.y * (171.21f - 95.f) / 0.01125f + 95.f) / 1023.f;
+    rgb.z = rgb.z >= 0.01125f ? (420.f + _log10f((rgb.z + 0.01f) / 0.19f) * 261.5f) / 1023.f : (rgb.z * (171.21f - 95.f) / 0.01125f + 95.f) / 1023.f;
+    return rgb;
+}
+__DEVICE__ float3 slog3_to_lin(float3 rgb) {
+    rgb.x = rgb.x >= 171.21029f/1023.0f ? _powf(10.0f, ((rgb.x * 1023.0f - 420.0f) / 261.5f)) * (0.18f + 0.01f) - 0.01f : (rgb.x * 1023.0f - 95.0f) * 0.01125f / (171.21029f - 95.0f);
+    rgb.y = rgb.y >= 171.21029f/1023.0f ? _powf(10.0f, ((rgb.y * 1023.0f - 420.0f) / 261.5f)) * (0.18f + 0.01f) - 0.01f : (rgb.y * 1023.0f - 95.0f) * 0.01125f / (171.21029f - 95.0f);
+    rgb.z = rgb.z >= 171.21029f/1023.0f ? _powf(10.0f, ((rgb.z * 1023.0f - 420.0f) / 261.5f)) * (0.18f + 0.01f) - 0.01f : (rgb.z * 1023.0f - 95.0f) * 0.01125f / (171.21029f - 95.0f);
+    return rgb;
+}
+
+// Gamma 2.4
+__DEVICE__ float3 lin_to_gamma24(float3 rgb) {
+    rgb.x = rgb.x < 0.018f ? rgb.x * 4.5f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f;
+    rgb.y = rgb.y < 0.018f ? rgb.y * 4.5f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f;
+    rgb.z = rgb.z < 0.018f ? rgb.z * 4.5f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f;
+    return rgb;
+}
+__DEVICE__ float3 gamma24_to_lin(float3 rgb) {
+    float t = 0.018f * 4.5f;
+    rgb.x = rgb.x < t ? rgb.x / 4.5f : _powf((rgb.x + 0.099f) / 1.099f, 1.0f/0.45f);
+    rgb.y = rgb.y < t ? rgb.y / 4.5f : _powf((rgb.y + 0.099f) / 1.099f, 1.0f/0.45f);
+    rgb.z = rgb.z < t ? rgb.z / 4.5f : _powf((rgb.z + 0.099f) / 1.099f, 1.0f/0.45f);
+    return rgb;
+}
+
+
+// --- Additional curves (parity with OSD Transform v2.5.1) ---
+
+// applelog
+__DEVICE__ float3 lin_to_applelog (float3 rgb) {
+
+    rgb.x = rgb.x >= 0.01f ? 0.08550479f * _log2f(rgb.x + 0.00964052f) + 0.69336945f : (rgb.x >= -0.05641088f ? 47.28711236f * (rgb.x + 0.05641088f) * (rgb.x + 0.05641088f) : 0.0f);
+    rgb.y = rgb.y >= 0.01f ? 0.08550479f * _log2f(rgb.y + 0.00964052f) + 0.69336945f : (rgb.y >= -0.05641088f ? 47.28711236f * (rgb.y + 0.05641088f) * (rgb.y + 0.05641088f) : 0.0f);
+    rgb.z = rgb.z >= 0.01f ? 0.08550479f * _log2f(rgb.z + 0.00964052f) + 0.69336945f : (rgb.z >= -0.05641088f ? 47.28711236f * (rgb.z + 0.05641088f) * (rgb.z + 0.05641088f) : 0.0f);
+
+    return rgb;
+}
+__DEVICE__ float3 applelog_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x >= 0.20855531f ? _powf(2.0f, (rgb.x - 0.69336945f) / 0.08550479f) - 0.00964052f : (rgb.x >= 0.0f ? _sqrtf(rgb.x / 47.28711236f) - 0.05641088f : -0.05641088f);
+    rgb.y = rgb.y >= 0.20855531f ? _powf(2.0f, (rgb.y - 0.69336945f) / 0.08550479f) - 0.00964052f : (rgb.y >= 0.0f ? _sqrtf(rgb.y / 47.28711236f) - 0.05641088f : -0.05641088f);
+    rgb.z = rgb.z >= 0.20855531f ? _powf(2.0f, (rgb.z - 0.69336945f) / 0.08550479f) - 0.00964052f : (rgb.z >= 0.0f ? _sqrtf(rgb.z / 47.28711236f) - 0.05641088f : -0.05641088f);
+
+    return rgb;
+}
+
+// bmdfilmgen5
+__DEVICE__ float3 lin_to_bmdfilmgen5 (float3 rgb) {
+
+    rgb.x = rgb.x < 0.005f ? rgb.x * 8.283605932402494f + 0.09246575342465753f : (0.08692876065491224f * _logf(rgb.x + 0.005494072432257808f)) + 0.5300133392291939f;
+    rgb.y = rgb.y < 0.005f ? rgb.y * 8.283605932402494f + 0.09246575342465753f : (0.08692876065491224f * _logf(rgb.y + 0.005494072432257808f)) + 0.5300133392291939f;
+    rgb.z = rgb.z < 0.005f ? rgb.z * 8.283605932402494f + 0.09246575342465753f : (0.08692876065491224f * _logf(rgb.z + 0.005494072432257808f)) + 0.5300133392291939f;
+
+    return rgb;
+}
+__DEVICE__ float3 bmdfilmgen5_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x < 0.1338837831f ? (rgb.x - 0.09246575342465753f) / 8.283605932402494f : _expf((rgb.x - 0.5300133392291939f) / 0.08692876065491224f) - 0.005494072432257808f;
+    rgb.y = rgb.y < 0.1338837831f ? (rgb.y - 0.09246575342465753f) / 8.283605932402494f : _expf((rgb.y - 0.5300133392291939f) / 0.08692876065491224f) - 0.005494072432257808f;
+    rgb.z = rgb.z < 0.1338837831f ? (rgb.z - 0.09246575342465753f) / 8.283605932402494f : _expf((rgb.z - 0.5300133392291939f) / 0.08692876065491224f) - 0.005494072432257808f;
+
+    return rgb;
+}
+
+// clog2
+__DEVICE__ float3 lin_to_clog2 (float3 rgb) {
+
+    rgb.x = rgb.x < 0.0f ? -(0.281863093f * _log10f(-rgb.x * 87.09937546f + 1.0f) - 0.035388128f) : (0.281863093f * _log10f(rgb.x * 87.09937546f + 1.0f) + 0.035388128f);
+    rgb.y = rgb.y < 0.0f ? -(0.281863093f * _log10f(-rgb.y * 87.09937546f + 1.0f) - 0.035388128f) : (0.281863093f * _log10f(rgb.y * 87.09937546f + 1.0f) + 0.035388128f);
+    rgb.z = rgb.z < 0.0f ? -(0.281863093f * _log10f(-rgb.z * 87.09937546f + 1.0f) - 0.035388128f) : (0.281863093f * _log10f(rgb.z * 87.09937546f + 1.0f) + 0.035388128f);
+
+    return rgb;
+}
+__DEVICE__ float3 clog2_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x < 0.035388128f ? (1.0f - _powf(10.0f, ((0.035388128f - rgb.x) / 0.281863093f))) / 87.09937546f : (_powf(10.0f, ((rgb.x - 0.035388128f) / 0.281863093f)) - 1.0f) / 87.09937546f;
+    rgb.y = rgb.y < 0.035388128f ? (1.0f - _powf(10.0f, ((0.035388128f - rgb.y) / 0.281863093f))) / 87.09937546f : (_powf(10.0f, ((rgb.y - 0.035388128f) / 0.281863093f)) - 1.0f) / 87.09937546f;
+    rgb.z = rgb.z < 0.035388128f ? (1.0f - _powf(10.0f, ((0.035388128f - rgb.z) / 0.281863093f))) / 87.09937546f : (_powf(10.0f, ((rgb.z - 0.035388128f) / 0.281863093f)) - 1.0f) / 87.09937546f;
+
+    return rgb;
+}
+
+// clog3
+__DEVICE__ float3 lin_to_clog3 (float3 rgb) {
+
+    rgb.x = rgb.x < -0.0126f ? (-0.36726845f * _log10f(1.0f - 14.98325f * rgb.x) + 0.12783901f) : (rgb.x <= 0.0126f ? (1.9754798f * rgb.x + 0.12512219f) : (0.36726845f * _log10f(1.0f + 14.98325f * rgb.x) + 0.12240537f));
+    rgb.y = rgb.y < -0.0126f ? (-0.36726845f * _log10f(1.0f - 14.98325f * rgb.y) + 0.12783901f) : (rgb.y <= 0.0126f ? (1.9754798f * rgb.y + 0.12512219f) : (0.36726845f * _log10f(1.0f + 14.98325f * rgb.y) + 0.12240537f));
+    rgb.z = rgb.z < -0.0126f ? (-0.36726845f * _log10f(1.0f - 14.98325f * rgb.z) + 0.12783901f) : (rgb.z <= 0.0126f ? (1.9754798f * rgb.z + 0.12512219f) : (0.36726845f * _log10f(1.0f + 14.98325f * rgb.z) + 0.12240537f));
+
+    return rgb;
+}
+__DEVICE__ float3 clog3_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x < 0.097465473f ? -(_powf(10.0f, ((0.12783901f - rgb.x) / 0.36726845f)) - 1.0f) / 14.98325f : rgb.x = rgb.x < 0.15277891f ? ((rgb.x - 0.12512219f) / 1.9754798f) : (_powf(10.0f, ((rgb.x - 0.12240537f) / 0.36726845f)) - 1.0f) / 14.98325f;
+    rgb.y = rgb.y < 0.097465473f ? -(_powf(10.0f, ((0.12783901f - rgb.y) / 0.36726845f)) - 1.0f) / 14.98325f : rgb.y = rgb.y < 0.15277891f ? ((rgb.y - 0.12512219f) / 1.9754798f) : (_powf(10.0f, ((rgb.y - 0.12240537f) / 0.36726845f)) - 1.0f) / 14.98325f;
+    rgb.z = rgb.z < 0.097465473f ? -(_powf(10.0f, ((0.12783901f - rgb.z) / 0.36726845f)) - 1.0f) / 14.98325f : rgb.z = rgb.z < 0.15277891f ? ((rgb.z - 0.12512219f) / 1.9754798f) : (_powf(10.0f, ((rgb.z - 0.12240537f) / 0.36726845f)) - 1.0f) / 14.98325f;
+
+    return rgb;
+}
+
+// dlog
+__DEVICE__ float3 lin_to_dlog (float3 rgb) {
+
+    rgb.x = rgb.x <= 0.0078f ? 6.025f * rgb.x + 0.0929f : _log10f(rgb.x * 0.9892f + 0.0108f) * 0.256663f + 0.584555f;
+    rgb.y = rgb.y <= 0.0078f ? 6.025f * rgb.y + 0.0929f : _log10f(rgb.y * 0.9892f + 0.0108f) * 0.256663f + 0.584555f;
+    rgb.z = rgb.z <= 0.0078f ? 6.025f * rgb.z + 0.0929f : _log10f(rgb.z * 0.9892f + 0.0108f) * 0.256663f + 0.584555f;
+
+    return rgb;
+}
+__DEVICE__ float3 dlog_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x <= 0.14f ? (rgb.x - 0.0929f) / 6.025f : (_powf(10.0f, (3.89616f * rgb.x - 2.27752f)) - 0.0108f) / 0.9892f;
+    rgb.y = rgb.y <= 0.14f ? (rgb.y - 0.0929f) / 6.025f : (_powf(10.0f, (3.89616f * rgb.y - 2.27752f)) - 0.0108f) / 0.9892f;
+    rgb.z = rgb.z <= 0.14f ? (rgb.z - 0.0929f) / 6.025f : (_powf(10.0f, (3.89616f * rgb.z - 2.27752f)) - 0.0108f) / 0.9892f;
+
+    return rgb;
+}
+
+// dlog2
+__DEVICE__ float3 lin_to_dlog2 (float3 rgb) {
+
+    // D-Log2 Constant
+    const float m1 = 2.960935245492250f, offset1 = 0.028961695254132f, val1 = 0.148314799066323f;
+    const float m2 = 0.059439938321493f, mid = 0.18f, mid_log = -2.473931188332412f; // log2(0.18)
+    const float m3 = 16.285770761945304f;
+
+    // Computation of x throughout the range
+    float3 out;
+    for (int i = 0; i < 3; i++) {
+        float val = (i == 0) ? rgb.x : (i == 1) ? rgb.y : rgb.z;
+        float res;
+        if (val < offset1)
+            res = m1 * (val - offset1) + val1;
+        else if (val < mid)
+            res = m2 * (_log2f(val) - mid_log) + 0.304985337243402f;
+        else
+            res = _log2f(val * (_powf(2.0f, m3) - 1.0f) / 475.0f + 1.0f) / m3;
+
+        if (i == 0) out.x = res; else if (i == 1) out.y = res; else out.z = res;
+    }
+
+    return out;
+}
+__DEVICE__ float3 dlog2_to_lin (float3 rgb) {
+
+    const float m1 = 2.960935245492250f, offset1 = 0.028961695254132f, val1 = 0.148314799066323f;
+    const float m2 = 0.059439938321493f, mid_log = -2.473931188332412f, val2 = 0.304985337243402f;
+    const float m3 = 16.285770761945304f;
+
+    float3 out;
+    for (int i = 0; i < 3; i++) {
+        float val = (i == 0) ? rgb.x : (i == 1) ? rgb.y : rgb.z;
+        float res;
+        if (val < val1)
+            res = (val - val1) / m1 + offset1;
+        else if (val < val2)
+            res = _powf(2.0f, (val - val2) / m2 + mid_log);
+        else
+            res = 475.0f / (_powf(2.0f, m3) - 1.0f) * (_powf(2.0f, (m3 * val)) - 1.0f);
+
+        if (i == 0) out.x = res; else if (i == 1) out.y = res; else out.z = res;
+    }
+
+    return out;
+}
+
+// tlog
+__DEVICE__ float3 lin_to_tlog (float3 rgb) {
+
+    rgb.x = rgb.x < 0.0f ? 16.18437649f * rgb.x + 0.075f : _logf(rgb.x + 0.00570482f) * 0.09232903f + 0.55201266f;
+    rgb.y = rgb.y < 0.0f ? 16.18437649f * rgb.y + 0.075f : _logf(rgb.y + 0.00570482f) * 0.09232903f + 0.55201266f;
+    rgb.z = rgb.z < 0.0f ? 16.18437649f * rgb.z + 0.075f : _logf(rgb.z + 0.00570482f) * 0.09232903f + 0.55201266f;
+
+    return rgb;
+}
+__DEVICE__ float3 tlog_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x < 0.075f ? (rgb.x - 0.075f) / 16.18437649f : _expf((rgb.x - 0.55201266f) / 0.09232903f) - 0.00570482f;
+    rgb.y = rgb.y < 0.075f ? (rgb.y - 0.075f) / 16.18437649f : _expf((rgb.y - 0.55201266f) / 0.09232903f) - 0.00570482f;
+    rgb.z = rgb.z < 0.075f ? (rgb.z - 0.075f) / 16.18437649f : _expf((rgb.z - 0.55201266f) / 0.09232903f) - 0.00570482f;
+
+    return rgb;
+}
+
+// flog
+__DEVICE__ float3 lin_to_flog (float3 rgb) {
+
+    const float a = 0.555556f, b = 0.009468f, c = 0.344676f, d = 0.790453f, e = 8.735631f, f = 0.092864f, cut1 = 0.00089f;
+    rgb.x = rgb.x >= cut1 ? c * _log10f(a * rgb.x + b) + d : e * rgb.x + f;
+    rgb.y = rgb.y >= cut1 ? c * _log10f(a * rgb.y + b) + d : e * rgb.y + f;
+    rgb.z = rgb.z >= cut1 ? c * _log10f(a * rgb.z + b) + d : e * rgb.z + f;
+
+    return rgb;
+}
+__DEVICE__ float3 flog_to_lin (float3 rgb) {
+
+    const float a = 0.555556f, b = 0.009468f, c = 0.344676f, d = 0.790453f, e = 8.735631f, f = 0.092864f, cut2 = 0.100537775223865f;
+    rgb.x = rgb.x >= cut2 ? (_powf(10.0f, (rgb.x - d) / c)) / a - b / a : (rgb.x - f) / e;
+    rgb.y = rgb.y >= cut2 ? (_powf(10.0f, (rgb.y - d) / c)) / a - b / a : (rgb.y - f) / e;
+    rgb.z = rgb.z >= cut2 ? (_powf(10.0f, (rgb.z - d) / c)) / a - b / a : (rgb.z - f) / e;
+
+    return rgb;
+}
+
+// flog2
+__DEVICE__ float3 lin_to_flog2 (float3 rgb) {
+
+    const float a = 5.555556f, b = 0.064829f, c = 0.245281f, d = 0.384316f, e = 8.799461f, f = 0.092864f, cut1 = 0.000889f;
+    rgb.x = rgb.x >= cut1 ? c * _log10f(a * rgb.x + b) + d : e * rgb.x + f;
+    rgb.y = rgb.y >= cut1 ? c * _log10f(a * rgb.y + b) + d : e * rgb.y + f;
+    rgb.z = rgb.z >= cut1 ? c * _log10f(a * rgb.z + b) + d : e * rgb.z + f;
+
+    return rgb;
+}
+__DEVICE__ float3 flog2_to_lin (float3 rgb) {
+
+    const float a = 5.555556f, b = 0.064829f, c = 0.245281f, d = 0.384316f, e = 8.799461f, f = 0.092864f, cut2 = 0.100686685370811f;
+    rgb.x = rgb.x >= cut2 ? (_powf(10.0f, (rgb.x - d) / c)) / a - b / a : (rgb.x - f) / e;
+    rgb.y = rgb.y >= cut2 ? (_powf(10.0f, (rgb.y - d) / c)) / a - b / a : (rgb.y - f) / e;
+    rgb.z = rgb.z >= cut2 ? (_powf(10.0f, (rgb.z - d) / c)) / a - b / a : (rgb.z - f) / e;
+
+    return rgb;
+}
+
+// gamma22
+__DEVICE__ float3 lin_to_gamma22 (float3 rgb) {
+    const float gammamodif = 2.4f/2.2f;
+
+    //Transform 2.4 result into 2.2
+    //We have a realy tiny difference between the DaVinci CST Tool and the DCTL in the extreme yellow.
+    rgb.x = rgb.x < 0.0f ? (rgb.x < 0.018f ? rgb.x * 4.500f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f) : _powf((rgb.x < 0.018f ? rgb.x * 4.500f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f), gammamodif);
+    rgb.y = rgb.y < 0.0f ? (rgb.y < 0.018f ? rgb.y * 4.500f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f) : _powf((rgb.y < 0.018f ? rgb.y * 4.500f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f), gammamodif);
+    rgb.z = rgb.z < 0.0f ? (rgb.z < 0.018f ? rgb.z * 4.500f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f) : _powf((rgb.z < 0.018f ? rgb.z * 4.500f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f), gammamodif);
+
+    /*
+    An easier to read implemention of that same function is :
+    //Compute : lin_to_gamma24
+    rgb.x = rgb.x < 0.018f ? rgb.x * 4.500f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f;
+    rgb.y = rgb.y < 0.018f ? rgb.y * 4.500f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f;
+    rgb.z = rgb.z < 0.018f ? rgb.z * 4.500f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f;
+
+    //Apply gamma modification to the result of lin_to_gamma24
+    rgb.x = rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif);
+    rgb.y = rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif);
+    rgb.z = rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif);
+    */
+
+    return rgb;
+}
+__DEVICE__ float3 gamma22_to_lin (float3 rgb) {
+
+    const float gammamodif = 2.2f/2.4f;
+    const float threshold = 0.018f * 4.500f;
+
+    rgb.x = rgb.x < threshold ? (rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif)) / 4.500f : _powf(((rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.y = rgb.y < threshold ? (rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif)) / 4.500f : _powf(((rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.z = rgb.z < threshold ? (rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif)) / 4.500f : _powf(((rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+
+    /*
+    An easier to read implemention of that same function is :
+    Apply gamma modification to the gamma22 image (as if it was gamma24)
+    rgb.x = rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif);
+    rgb.y = rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif);
+    rgb.z = rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif);
+
+    //Compute : gamma24_to_lin
+    rgb.x = rgb.x < threshold ? rgb.x / 4.500f : _powf((rgb.x + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.y = rgb.y < threshold ? rgb.y / 4.500f : _powf((rgb.y + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.z = rgb.z < threshold ? rgb.z / 4.500f : _powf((rgb.z + 0.099f) / 1.099f, 1.0f / 0.45f);
+    */
+
+    return rgb;
+}
+
+// gamma26
+__DEVICE__ float3 lin_to_gamma26 (float3 rgb) {
+    const float gammamodif = 2.4f/2.6f;
+
+    //Transform 2.4 result into 2.6
+    rgb.x = rgb.x < 0.0f ? (rgb.x < 0.018f ? rgb.x * 4.500f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f) : _powf((rgb.x < 0.018f ? rgb.x * 4.500f : 1.099f * _powf(rgb.x, 0.45f) - 0.099f), gammamodif);
+    rgb.y = rgb.y < 0.0f ? (rgb.y < 0.018f ? rgb.y * 4.500f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f) : _powf((rgb.y < 0.018f ? rgb.y * 4.500f : 1.099f * _powf(rgb.y, 0.45f) - 0.099f), gammamodif);
+    rgb.z = rgb.z < 0.0f ? (rgb.z < 0.018f ? rgb.z * 4.500f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f) : _powf((rgb.z < 0.018f ? rgb.z * 4.500f : 1.099f * _powf(rgb.z, 0.45f) - 0.099f), gammamodif);
+
+    return rgb;
+}
+__DEVICE__ float3 gamma26_to_lin (float3 rgb) {
+
+    const float gammamodif = 2.6f/2.4f;
+    const float threshold = 0.018f * 4.500f;
+
+    rgb.x = rgb.x < threshold ? (rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif)) / 4.500f : _powf(((rgb.x < 0.0f ? rgb.x : _powf(rgb.x, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.y = rgb.y < threshold ? (rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif)) / 4.500f : _powf(((rgb.y < 0.0f ? rgb.y : _powf(rgb.y, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+    rgb.z = rgb.z < threshold ? (rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif)) / 4.500f : _powf(((rgb.z < 0.0f ? rgb.z : _powf(rgb.z, gammamodif)) + 0.099f) / 1.099f, 1.0f / 0.45f);
+
+    return rgb;
+}
+
+// osdlog
+__DEVICE__ float3 lin_to_osdlog (float3 rgb) {
+
+    rgb.x = rgb.x > 0.00621036f ? (445.f + _log10f(_fmaxf(rgb.x / 0.18f, 1e-10f)) * (0.6f / 0.002f)) / 1023.f : 20.5075f * rgb.x - 0.1211485166f;
+    rgb.y = rgb.y > 0.00621036f ? (445.f + _log10f(_fmaxf(rgb.y / 0.18f, 1e-10f)) * (0.6f / 0.002f)) / 1023.f : 20.5075f * rgb.y - 0.1211485166f;
+    rgb.z = rgb.z > 0.00621036f ? (445.f + _log10f(_fmaxf(rgb.z / 0.18f, 1e-10f)) * (0.6f / 0.002f)) / 1023.f : 20.5075f * rgb.z - 0.1211485166f;
+
+    return rgb;
+}
+__DEVICE__ float3 osdlog_to_lin (float3 rgb) {
+
+    rgb.x = rgb.x > 0.00621036f ? 0.18f * _powf(10.f, (rgb.x * 1023.f - 445.f) * 0.002f / 0.6f) : (rgb.x + 0.1211485166f) / 20.5075f;
+    rgb.y = rgb.y > 0.00621036f ? 0.18f * _powf(10.f, (rgb.y * 1023.f - 445.f) * 0.002f / 0.6f) : (rgb.y + 0.1211485166f) / 20.5075f;
+    rgb.z = rgb.z > 0.00621036f ? 0.18f * _powf(10.f, (rgb.z * 1023.f - 445.f) * 0.002f / 0.6f) : (rgb.z + 0.1211485166f) / 20.5075f;
+
+    return rgb;
+}
+
+// --- Curve Helpers ---
+__DEVICE__ float3 apply_curve_to_lin(float3 rgb, int curve) {
+    if(curve == osdlog8p413) return osdlog8p413_to_lin(rgb);
+    if(curve == acescct) return acescct_to_lin(rgb);
+    if(curve == davinciint) return davinciint_to_lin(rgb);
+    if(curve == logc3) return logc3_to_lin(rgb);
+    if(curve == logc4) return logc4_to_lin(rgb);
+    if(curve == log3g10) return log3g10_to_lin(rgb);
+    if(curve == slog3) return slog3_to_lin(rgb);
+    if(curve == gamma24) return gamma24_to_lin(rgb);
+    if(curve == applelog) return applelog_to_lin(rgb);
+    if(curve == bmdfilmgen5) return bmdfilmgen5_to_lin(rgb);
+    if(curve == clog2) return clog2_to_lin(rgb);
+    if(curve == clog3) return clog3_to_lin(rgb);
+    if(curve == dlog) return dlog_to_lin(rgb);
+    if(curve == dlog2) return dlog2_to_lin(rgb);
+    if(curve == tlog) return tlog_to_lin(rgb);
+    if(curve == flog) return flog_to_lin(rgb);
+    if(curve == flog2) return flog2_to_lin(rgb);
+    if(curve == gamma22) return gamma22_to_lin(rgb);
+    if(curve == gamma26) return gamma26_to_lin(rgb);
+    if(curve == osdlog) return osdlog_to_lin(rgb);
+    if(curve == gamma24_tm) {
+        // Correct Order: Gamma (Video) -> Linear (Display) -> Inverse Tone Map (Scene Linear)
+        rgb = gamma24_to_lin(rgb);
+        return tonemapping_davinci_inverse(rgb);
+    }
+    return rgb; // linear
+}
+
+__DEVICE__ float3 apply_lin_to_curve(float3 rgb, int curve) {
+    if(curve == osdlog8p413) return lin_to_osdlog8p413(rgb);
+    if(curve == acescct) return lin_to_acescct(rgb);
+    if(curve == davinciint) return lin_to_davinciint(rgb);
+    if(curve == logc3) return lin_to_logc3(rgb);
+    if(curve == logc4) return lin_to_logc4(rgb);
+    if(curve == log3g10) return lin_to_log3g10(rgb);
+    if(curve == slog3) return lin_to_slog3(rgb);
+    if(curve == gamma24) return lin_to_gamma24(rgb);
+    if(curve == applelog) return lin_to_applelog(rgb);
+    if(curve == bmdfilmgen5) return lin_to_bmdfilmgen5(rgb);
+    if(curve == clog2) return lin_to_clog2(rgb);
+    if(curve == clog3) return lin_to_clog3(rgb);
+    if(curve == dlog) return lin_to_dlog(rgb);
+    if(curve == dlog2) return lin_to_dlog2(rgb);
+    if(curve == tlog) return lin_to_tlog(rgb);
+    if(curve == flog) return lin_to_flog(rgb);
+    if(curve == flog2) return lin_to_flog2(rgb);
+    if(curve == gamma22) return lin_to_gamma22(rgb);
+    if(curve == gamma26) return lin_to_gamma26(rgb);
+    if(curve == osdlog) return lin_to_osdlog(rgb);
+    if(curve == gamma24_tm) {
+        // Correct Order: Forward Tone Map (Scene Lin -> Display Lin) -> Linear to Gamma (Video)
+        rgb = tonemapping_davinci_forward(rgb);
+        return lin_to_gamma24(rgb);
+    }
+    return rgb; // linear
+}
+
+
+// --- GAMUT MATRICES ---
+// Only XYZ to Gamut and Gamut to XYZ needed.
+// NOTE: OSDwg op8 is the target internal space.
+
+// OSDwg op8
+__DEVICE__ float3 xyz_to_osdwg(float3 rgb) { return make_float3(rgb.x*1.4674425f + rgb.y*-0.2436571f + rgb.z*-0.1387275f, rgb.x*-0.4305195f + rgb.y*1.2245318f + rgb.z*0.1695576f, rgb.x*0.1076823f + rgb.y*0.0363515f + rgb.z*0.7908683f); }
+__DEVICE__ float3 osdwg_to_xyz(float3 rgb) { return make_float3(rgb.x*0.7153732f + rgb.y*0.1395076f + rgb.z*0.0955752f, rgb.x*0.2666946f + rgb.y*0.8738786f + rgb.z*-0.1405732f, rgb.x*-0.1096615f + rgb.y*-0.0591619f + rgb.z*1.2578811f); }
+
+// ACES AP0
+__DEVICE__ float3 xyz_to_ap0(float3 rgb) { return make_float3(rgb.x*1.049811f + rgb.z*-0.000097f, rgb.x*-0.495903f + rgb.y*1.373313f + rgb.z*0.098240f, rgb.z*0.991252f); }
+__DEVICE__ float3 ap0_to_xyz(float3 rgb) { return make_float3(rgb.x*0.952552f + rgb.z*0.000094f, rgb.x*0.343966f + rgb.y*0.728166f + rgb.z*-0.072133f, rgb.z*1.008825f); }
+
+// ACES AP1
+__DEVICE__ float3 xyz_to_ap1(float3 rgb) { return make_float3(rgb.x*1.641023f + rgb.y*-0.324803f + rgb.z*-0.236425f, rgb.x*-0.663663f + rgb.y*1.615332f + rgb.z*0.016756f, rgb.x*0.011722f + rgb.y*-0.008284f + rgb.z*0.988395f); }
+__DEVICE__ float3 ap1_to_xyz(float3 rgb) { return make_float3(rgb.x*0.662454f + rgb.y*0.134004f + rgb.z*0.156188f, rgb.x*0.272229f + rgb.y*0.674082f + rgb.z*0.053690f, rgb.x*-0.005575f + rgb.y*0.004061f + rgb.z*1.010339f); }
+
+// DWG
+__DEVICE__ float3 xyz_to_dwg(float3 rgb) { return make_float3(rgb.x*1.516672f + rgb.y*-0.281478f + rgb.z*-0.146964f, rgb.x*-0.464917f + rgb.y*1.251424f + rgb.z*0.174885f, rgb.x*0.064849f + rgb.y*0.109139f + rgb.z*0.761415f); }
+__DEVICE__ float3 dwg_to_xyz(float3 rgb) { return make_float3(rgb.x*0.700622f + rgb.y*0.148775f + rgb.z*0.101059f, rgb.x*0.274119f + rgb.y*0.873632f + rgb.z*-0.147750f, rgb.x*-0.098963f + rgb.y*-0.137895f + rgb.z*1.325916f); }
+
+// AWG3
+__DEVICE__ float3 xyz_to_awg3(float3 rgb) { return make_float3(rgb.x*1.789066f + rgb.y*-0.482534f + rgb.z*-0.200076f, rgb.x*-0.639849f + rgb.y*1.3964f + rgb.z*0.194432f, rgb.x*-0.041532f + rgb.y*0.082335f + rgb.z*0.878868f); }
+__DEVICE__ float3 awg3_to_xyz(float3 rgb) { return make_float3(rgb.x*0.638008f + rgb.y*0.214704f + rgb.z*0.097744f, rgb.x*0.291954f + rgb.y*0.823841f + rgb.z*-0.115795f, rgb.x*0.002798f + rgb.y*-0.067034f + rgb.z*1.153294f); }
+
+// AWG4
+__DEVICE__ float3 xyz_to_awg4(float3 rgb) { return make_float3(rgb.x*1.509215f + rgb.y*-0.250597f + rgb.z*-0.168811f, rgb.x*-0.491545f + rgb.y*1.361246f + rgb.z*0.097283f, rgb.z*0.918225f); }
+__DEVICE__ float3 awg4_to_xyz(float3 rgb) { return make_float3(rgb.x*0.704858f + rgb.y*0.129760f + rgb.z*0.115837f, rgb.x*0.254524f + rgb.y*0.781478f + rgb.z*-0.036002f, rgb.z*1.089058f); }
+
+// REDWideGamutRGB
+__DEVICE__ float3 xyz_to_red(float3 rgb) { return make_float3(rgb.x*1.412807f + rgb.y*-0.177522f + rgb.z*-0.151770f, rgb.x*-0.486203f + rgb.y*1.290696f + rgb.z*0.157400f, rgb.x*-0.037139f + rgb.y*0.286376f + rgb.z*0.687680f); }
+__DEVICE__ float3 red_to_xyz(float3 rgb) { return make_float3(rgb.x*0.735275f + rgb.y*0.068609f + rgb.z*0.146571f, rgb.x*0.286694f + rgb.y*0.842979f + rgb.z*-0.129673f, rgb.x*-0.079681f + rgb.y*-0.347343f + rgb.z*1.516082f); }
+
+// SGamut3
+__DEVICE__ float3 xyz_to_sg3(float3 rgb) { return make_float3(rgb.x*1.507400f + rgb.y*-0.245822f + rgb.z*-0.171612f, rgb.x*-0.518152f + rgb.y*1.355391f + rgb.z*0.125879f, rgb.x*0.015512f + rgb.y*-0.007873f + rgb.z*0.911916f); }
+__DEVICE__ float3 sg3_to_xyz(float3 rgb) { return make_float3(rgb.x*0.706483f + rgb.y*0.128801f + rgb.z*0.115172f, rgb.x*0.270980f + rgb.y*0.786606f + rgb.z*-0.057586f, rgb.x*-0.009678f + rgb.y*0.004600f + rgb.z*1.094136f); }
+
+// SGamut3.Cine
+__DEVICE__ float3 xyz_to_sg3c(float3 rgb) { return make_float3(rgb.x*1.846779f + rgb.y*-0.525986f + rgb.z*-0.210545f, rgb.x*-0.444153f + rgb.y*1.259443f + rgb.z*0.149400f, rgb.x*0.040855f + rgb.y*0.015641f + rgb.z*0.868207f); }
+__DEVICE__ float3 sg3c_to_xyz(float3 rgb) { return make_float3(rgb.x*0.599084f + rgb.y*0.248926f + rgb.z*0.102446f, rgb.x*0.215076f + rgb.y*0.885069f + rgb.z*-0.100144f, rgb.x*-0.032066f + rgb.y*-0.027658f + rgb.z*1.148782f); }
+
+// Venice SGamut3.Cine
+__DEVICE__ float3 xyz_to_vsg3c(float3 rgb) { return make_float3(rgb.x*1.707011f + rgb.y*-0.393082f + rgb.z*-0.210601f, rgb.x*-0.427509f + rgb.y*1.236944f + rgb.z*0.155532f, rgb.x*0.054178f + rgb.y*0.005806f + rgb.z*0.865611f); }
+__DEVICE__ float3 vsg3c_to_xyz(float3 rgb) { return make_float3(rgb.x*0.632261f + rgb.y*0.200370f + rgb.z*0.117825f, rgb.x*0.223684f + rgb.y*0.880014f + rgb.z*-0.103698f, rgb.x*-0.041073f + rgb.y*-0.018444f + rgb.z*1.148574f); }
+
+// Rec709 - RENAMED to avoid starting with digit
+__DEVICE__ float3 xyz_to_709(float3 rgb) { return make_float3(rgb.x*3.240970f + rgb.y*-1.537383f + rgb.z*-0.498611f, rgb.x*-0.969244f + rgb.y*1.875968f + rgb.z*0.041555f, rgb.x*0.055630f + rgb.y*-0.203977f + rgb.z*1.056972f); }
+__DEVICE__ float3 rec709_to_xyz(float3 rgb) { return make_float3(rgb.x*0.412391f + rgb.y*0.357584f + rgb.z*0.180481f, rgb.x*0.212639f + rgb.y*0.715169f + rgb.z*0.072192f, rgb.x*0.019331f + rgb.y*0.119195f + rgb.z*0.950532f); }
+
+// Rec2020 - RENAMED to avoid starting with digit
+__DEVICE__ float3 xyz_to_2020(float3 rgb) { return make_float3(rgb.x*1.716651f + rgb.y*-0.355671f + rgb.z*-0.253366f, rgb.x*-0.666684f + rgb.y*1.616481f + rgb.z*0.015769f, rgb.x*0.017640f + rgb.y*-0.042771f + rgb.z*0.942103f); }
+__DEVICE__ float3 rec2020_to_xyz(float3 rgb) { return make_float3(rgb.x*0.636958f + rgb.y*0.144617f + rgb.z*0.168881f, rgb.x*0.262700f + rgb.y*0.677998f + rgb.z*0.059302f, rgb.y*0.028073f + rgb.z*1.060985f); }
+
+// P3-D65
+__DEVICE__ float3 xyz_to_p3(float3 rgb) { return make_float3(rgb.x*2.493497f + rgb.y*-0.931384f + rgb.z*-0.402711f, rgb.x*-0.829489f + rgb.y*1.762664f + rgb.z*0.023625f, rgb.x*0.035846f + rgb.y*-0.076172f + rgb.z*0.956885f); }
+__DEVICE__ float3 p3_to_xyz(float3 rgb) { return make_float3(rgb.x*0.486571f + rgb.y*0.265668f + rgb.z*0.198217f, rgb.x*0.228975f + rgb.y*0.691739f + rgb.z*0.079287f, rgb.y*0.045113f + rgb.z*1.043944f); }
+
+
+// --- Additional gamut matrices (parity with OSD Transform v2.5.1) ---
+
+// applewg
+__DEVICE__ float3 xyz_to_applewg (float3 xyz) {
+    const mat3 M = {
+        { 1.7268435f, -0.5704962f, 0.0177152f },
+        { -0.4753860f, 1.3864728f, 0.0327153f },
+        { -0.1523360f, 0.1430215f, 0.8727243f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 applewg_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.6514915f, 0.2704813f, -0.0233638f },
+        { 0.2215531f, 0.8160373f, -0.0350876f },
+        { 0.0774113f, -0.0865185f, 1.1475092f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// bmdwidegamutgen5
+__DEVICE__ float3 xyz_to_bmdwidegamutgen5 (float3 xyz) {
+    const mat3 M = {
+        { 1.866382340352293f, -0.600342492498555f, 0.002451993738131f },
+        { -0.518397342870321f, 1.378148962497689f, 0.086399674197523f },
+        { -0.234609809431564f, 0.176731830286131f, 0.836942707317516f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 bmdwidegamutgen5_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.606530372213146f, 0.267989407072974f, -0.029442166015310f },
+        { 0.220408095337598f, 0.832730878622349f, -0.086610606966301f },
+        { 0.123479000458369f, -0.100720285695323f, 1.204860764442602f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// canoncinemagamut
+__DEVICE__ float3 xyz_to_canoncinemagamut (float3 xyz) {
+    const mat3 M = {
+        { 1.48981827f, -0.45816657f, -0.07034967f },
+        { -0.2608959f, 1.26162778f, 0.22155767f },
+        { -0.14242652f, 0.15962363f, 0.7761816f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 canoncinemagamut_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.71604965f, 0.26126136f, -0.00967635f },
+        { 0.12968348f, 0.86964215f, -0.23648164f },
+        { 0.1047228f, -0.1309035f, 1.33521573f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// dgamut
+__DEVICE__ float3 xyz_to_dgamut (float3 xyz) {
+    const mat3 M = {
+        { 1.7257f, -0.6025f, -0.0156f },
+        { -0.4314f, 1.3906f, 0.0905f },
+        { -0.1917f, 0.1671f, 0.8489f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 dgamut_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.6482f, 0.2830f, -0.0183f },
+        { 0.1940f, 0.8132f, -0.0832f },
+        { 0.1082f, -0.0962f, 1.1903f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// dgamut2
+__DEVICE__ float3 xyz_to_dgamut2 (float3 xyz) {
+    const mat3 M = {
+        { 1.5525f, -0.4627f, 0.0000f },
+        { -0.2956f, 1.2813f, 0.0000f },
+        { -0.1650f, 0.1456f, 0.9182f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 dgamut2_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.6917f, 0.2498f, 0.0000f },
+        { 0.1596f, 0.8381f, 0.0000f },
+        { 0.0990f, -0.0880f, 1.0891f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// egamut
+__DEVICE__ float3 xyz_to_egamut (float3 xyz) {
+    const mat3 M = {
+        { 1.52505277f, -0.50915256f, 0.09571535f },
+        { -0.31591351f, 1.33332741f, 0.05089744f },
+        { -0.12265826f, 0.13828437f, 0.78795577f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 egamut_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.70539685f, 0.28013072f, -0.10378151f },
+        { 0.16404133f, 0.82020664f, -0.07290726f },
+        { 0.08101775f, -0.10033737f, 1.26574652f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// fgamutc
+__DEVICE__ float3 xyz_to_fgamutc (float3 xyz) {
+    const mat3 M = {
+        { 1.2794648f, -0.4914867f, 0.0000000f },
+        { -0.0345588f, 1.3610828f, 0.0000000f },
+        { -0.1666726f, 0.0973811f, 0.9182250f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 fgamutc_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.7892750f, 0.2850070f, 0.0000000f },
+        { 0.0200402f, 0.7419457f, 0.0000000f },
+        { 0.1411407f, -0.0269527f, 1.0890578f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// sgamut
+__DEVICE__ float3 xyz_to_sgamut (float3 xyz) {
+    const mat3 M = {
+        { 1.5073998991f, -0.5181517271f, 0.0155116982f },
+        { -0.2458221374f, 1.3553912409f, -0.0078727714f },
+        { -0.1716116808f, 0.1258786682f, 0.9119163656f }
+    };
+    return mult_f3_f33(xyz, M);
+}
+__DEVICE__ float3 sgamut_to_xyz (float3 rgb) {
+    const mat3 M = {
+        { 0.7064827132f, 0.2709796708f, -0.0096778454f },
+        { 0.1288010498f, 0.7866064112f, 0.0046000375f },
+        { 0.1151721641f, -0.057586082f, 1.0941355587f }
+    };
+    return mult_f3_f33(rgb, M);
+}
+
+// XYZ (already XYZ - identity)
+__DEVICE__ float3 xyz_to_xyz(float3 rgb) { return rgb; }
+__DEVICE__ float3 xyz_to_xyz_inv(float3 rgb) { return rgb; }
+
+__DEVICE__ float3 apply_gamut_to_xyz(float3 rgb, int gamut) {
+    if(gamut == osdwg) return osdwg_to_xyz(rgb);
+    if(gamut == aces_ap0) return ap0_to_xyz(rgb);
+    if(gamut == aces_ap1) return ap1_to_xyz(rgb);
+    if(gamut == dwg) return dwg_to_xyz(rgb);
+    if(gamut == awg3) return awg3_to_xyz(rgb);
+    if(gamut == awg4) return awg4_to_xyz(rgb);
+    if(gamut == redwidegamutrgb) return red_to_xyz(rgb);
+    if(gamut == sgamut3) return sg3_to_xyz(rgb);
+    if(gamut == sgamut3cine) return sg3c_to_xyz(rgb);
+    if(gamut == venicesgamut3cine) return vsg3c_to_xyz(rgb);
+    if(gamut == rec709) return rec709_to_xyz(rgb);
+    if(gamut == rec2020) return rec2020_to_xyz(rgb);
+    if(gamut == p3d65) return p3_to_xyz(rgb);
+    if(gamut == applewg) return applewg_to_xyz(rgb);
+    if(gamut == bmdwidegamutgen5) return bmdwidegamutgen5_to_xyz(rgb);
+    if(gamut == canoncinemagamut) return canoncinemagamut_to_xyz(rgb);
+    if(gamut == dgamut) return dgamut_to_xyz(rgb);
+    if(gamut == dgamut2) return dgamut2_to_xyz(rgb);
+    if(gamut == egamut) return egamut_to_xyz(rgb);
+    if(gamut == fgamutc) return fgamutc_to_xyz(rgb);
+    if(gamut == sgamut) return sgamut_to_xyz(rgb);
+    if(gamut == xyz) return xyz_to_xyz(rgb);
+    return rgb;
+}
+
+__DEVICE__ float3 apply_xyz_to_gamut(float3 rgb, int gamut) {
+    if(gamut == osdwg) return xyz_to_osdwg(rgb);
+    if(gamut == aces_ap0) return xyz_to_ap0(rgb);
+    if(gamut == aces_ap1) return xyz_to_ap1(rgb);
+    if(gamut == dwg) return xyz_to_dwg(rgb);
+    if(gamut == awg3) return xyz_to_awg3(rgb);
+    if(gamut == awg4) return xyz_to_awg4(rgb);
+    if(gamut == redwidegamutrgb) return xyz_to_red(rgb);
+    if(gamut == sgamut3) return xyz_to_sg3(rgb);
+    if(gamut == sgamut3cine) return xyz_to_sg3c(rgb);
+    if(gamut == venicesgamut3cine) return xyz_to_vsg3c(rgb);
+    if(gamut == rec709) return xyz_to_709(rgb);
+    if(gamut == rec2020) return xyz_to_2020(rgb);
+    if(gamut == p3d65) return xyz_to_p3(rgb);
+    if(gamut == applewg) return xyz_to_applewg(rgb);
+    if(gamut == bmdwidegamutgen5) return xyz_to_bmdwidegamutgen5(rgb);
+    if(gamut == canoncinemagamut) return xyz_to_canoncinemagamut(rgb);
+    if(gamut == dgamut) return xyz_to_dgamut(rgb);
+    if(gamut == dgamut2) return xyz_to_dgamut2(rgb);
+    if(gamut == egamut) return xyz_to_egamut(rgb);
+    if(gamut == fgamutc) return xyz_to_fgamutc(rgb);
+    if(gamut == sgamut) return xyz_to_sgamut(rgb);
+    if(gamut == xyz) return xyz_to_xyz_inv(rgb);
+    return rgb;
+}
+
+
+// --------------------------------------------------------------------------------
+// --- NOISE ENGINES --------------------------------------------------------------
+// --------------------------------------------------------------------------------
+
+__DEVICE__ float rand_hash(int x, int y, int t, int seed_offset) {
+    uint seed = (uint)x * 3266489917U + (uint)y * 374761393U + (uint)t * 26699U + (uint)seed_offset;
+    seed = (seed ^ (seed >> 16)) * 2246822507U;
+    seed = (seed ^ (seed >> 13)) * 3266489917U;
+    seed = seed ^ (seed >> 16);
+    return (float)(seed & 0x00FFFFFFU) / 16777215.0f;
+}
+
+__DEVICE__ float get_frame_random(float frame, int seed_offset) {
+    return rand_hash(0, 0, (int)frame, seed_offset);
+}
+
+__DEVICE__ float get_gaussian_noise(int x, int y, float frame, int seed_offset) {
+    float u1 = rand_hash(x, y, (int)frame, seed_offset);
+    float u2 = rand_hash(x, y, (int)frame, seed_offset + 1151);
+    if (u1 < 1e-6f) u1 = 1e-6f;
+    float r = _sqrtf(-2.0f * _logf(u1));
+    float theta = 6.283185f * u2;
+    return r * _cosf(theta);
+}
+
+__DEVICE__ float get_fast_noise(int x, int y, float frame, int seed_offset) {
+    float u1 = rand_hash(x, y, (int)frame, seed_offset);
+    float u2 = rand_hash(x, y, (int)frame, seed_offset + 9277);
+
+// (u1 + u2) gives a distribution from 0.0 to 2.0 (centered around 1.0).
+// We want it centered on 0.0, so we subtract 1.0.
+// The standard deviation is lower than a pure Gaussian, so we slightly compensate (* 1.2f) to visually match the intensity.
+    return (u1 + u2 - 1.0f) * 1.2f;
+}
+
+__DEVICE__ float3 hash33(float3 p) {
+    p = make_float3(p.x, p.y, p.z);
+    p.x = fract_f(p.x * 0.1031f);
+    p.y = fract_f(p.y * 0.1030f);
+    p.z = fract_f(p.z * 0.0973f);
+    float dot_val = dot(p, make_float3(p.y + 33.33f, p.z + 33.33f, p.x + 33.33f));
+    p.x += dot_val; p.y += dot_val;
+    p.z += dot_val;
+    float3 res;
+    res.x = fract_f((p.x + p.y) * p.z);
+    res.y = fract_f((p.x + p.z) * p.y);
+    res.z = fract_f((p.y + p.z) * p.x);
+    return res;
+}
+
+// Optimized Worley: Calculates only the map value (0.0 - 1.0)
+__DEVICE__ float get_worley_clump_map(float2 uv, float frame_idx, int seed_offset) {
+    float2 id = make_float2(_floorf(uv.x), _floorf(uv.y));
+    float2 f = make_float2(uv.x - id.x, uv.y - id.y);
+    float min_dist = 1.0f;
+    float time_component = rand_hash(0, 0, (int)frame_idx, seed_offset) * 100.0f;
+    for(int y = -1; y <= 1; y++) {
+        for(int x = -1; x <= 1; x++) {
+            float2 neighbor = make_float2((float)x, (float)y);
+            float3 hash_input = make_float3(id.x + neighbor.x, id.y + neighbor.y, time_component);
+            float3 hash_res = hash33(hash_input);
+            float2 point = make_float2(hash_res.x, hash_res.y);
+            float2 diff = make_float2(neighbor.x + point.x - f.x, neighbor.y + point.y - f.y);
+            float dist = _hypotf(diff.x, diff.y);
+            min_dist = _fminf(min_dist, dist);
+        }
+    }
+    return min_dist; // Returns raw distance, not thresholded yet
+}
+
+// --- BASE VALUE NOISE (sub-lattice interpolation only, no softening) ---
+__DEVICE__ float get_base_vari_noise(float x, float y, float frame, int seed_offset, float smooth_factor, int algorithm) {
+    int ix = (int)_floorf(x);
+    int iy = (int)_floorf(y);
+    float fx = x - (float)ix;
+    float fy = y - (float)iy;
+
+    float n00, n10, n01, n11;
+
+    if (algorithm == 1) { // ALGO_FAST
+        n00 = get_fast_noise(ix,     iy,     frame, seed_offset);
+        n10 = get_fast_noise(ix + 1, iy,     frame, seed_offset);
+        n01 = get_fast_noise(ix,     iy + 1, frame, seed_offset);
+        n11 = get_fast_noise(ix + 1, iy + 1, frame, seed_offset);
+    } else { // ALGO_GAUSS (Default)
+        n00 = get_gaussian_noise(ix,     iy,     frame, seed_offset);
+        n10 = get_gaussian_noise(ix + 1, iy,     frame, seed_offset);
+        n01 = get_gaussian_noise(ix,     iy + 1, frame, seed_offset);
+        n11 = get_gaussian_noise(ix + 1, iy + 1, frame, seed_offset);
+    }
+    float interp_fx = fx;
+    float interp_fy = fy;
+    float blend_hard_to_interp = 1.0f;
+    if (smooth_factor > 0.5f) {
+        float t = (smooth_factor - 0.5f) * 2.0f;
+        float fx_smooth = fx * fx * (3.0f - 2.0f * fx);
+        float fy_smooth = fy * fy * (3.0f - 2.0f * fy);
+        interp_fx = _mix(fx, fx_smooth, t);
+        interp_fy = _mix(fy, fy_smooth, t);
+        blend_hard_to_interp = 1.0f;
+    } else {
+        blend_hard_to_interp = smooth_factor * 2.0f;
+    }
+    float nx0 = _mix(n00, n10, interp_fx);
+    float nx1 = _mix(n01, n11, interp_fx);
+    float val_interp = _mix(nx0, nx1, interp_fy);
+    return _mix(n00, val_interp, blend_hard_to_interp);
+}
+
+// --- 5-TAP 1D PASS (separable building block of the 5x5 softness filter) ---
+__DEVICE__ float get_soft_h(float x, float y, float sp, float frame, int seed_offset, float smooth_factor, int algorithm) {
+    return SOFT_G2 * get_base_vari_noise(x - 2.0f * sp, y, frame, seed_offset, smooth_factor, algorithm)
+         + SOFT_G1 * get_base_vari_noise(x - sp,       y, frame, seed_offset, smooth_factor, algorithm)
+         + SOFT_G0 * get_base_vari_noise(x,            y, frame, seed_offset, smooth_factor, algorithm)
+         + SOFT_G1 * get_base_vari_noise(x + sp,       y, frame, seed_offset, smooth_factor, algorithm)
+         + SOFT_G2 * get_base_vari_noise(x + 2.0f * sp, y, frame, seed_offset, smooth_factor, algorithm);
+}
+
+// --- GAUSSIAN-SOFTENED VALUE NOISE ---
+// softness <= 0.5 : original behaviour (nearest -> bilinear blend), untouched.
+// softness  > 0.5 : monotone 5x5 separable Gaussian low-pass (25 taps), spacing
+//                   ramping 0 -> SOFT_SPACING_MAX as t = (softness-0.5)*2 goes
+//                   0 -> 1. Identity at 0.5. 5x5 keeps the response free of the
+//                   high-frequency re-pass a 3-tap kernel shows at large spacing.
+__DEVICE__ float get_vari_smooth_noise(float x, float y, float frame, int seed_offset, float smooth_factor, int algorithm) {
+    float base_val = get_base_vari_noise(x, y, frame, seed_offset, smooth_factor, algorithm);
+
+    if (smooth_factor <= 0.5f) return base_val;
+
+    float t = (smooth_factor - 0.5f) * 2.0f;   // 0.0 at 0.5 -> 1.0 at 1.0
+    float sp = t * SOFT_SPACING_MAX;           // tap spacing, in grain-cell units
+
+    float acc = SOFT_G2 * get_soft_h(x, y - 2.0f * sp, sp, frame, seed_offset, smooth_factor, algorithm)
+              + SOFT_G1 * get_soft_h(x, y - sp,       sp, frame, seed_offset, smooth_factor, algorithm)
+              + SOFT_G0 * get_soft_h(x, y,            sp, frame, seed_offset, smooth_factor, algorithm)
+              + SOFT_G1 * get_soft_h(x, y + sp,       sp, frame, seed_offset, smooth_factor, algorithm)
+              + SOFT_G2 * get_soft_h(x, y + 2.0f * sp, sp, frame, seed_offset, smooth_factor, algorithm);
+
+    return acc / SOFT_GS2;
+}
+
+__DEVICE__ float get_zoning_factor(int x, int y, float width, float height, float scale, float frame, float ratio, int seed_offset) {
+
+    float scale_x = scale * _sqrtf(ratio);
+    float scale_y = scale * (1.0f / _sqrtf(ratio));
+
+    float coarse_x = (float)x / (width * 0.1f * scale_x);
+    float coarse_y = (float)y / (height * 0.1f * scale_y);
+
+    int ix = (int)_floorf(coarse_x);
+    int iy = (int)_floorf(coarse_y);
+    float fx = coarse_x - (float)ix;
+    float fy = coarse_y - (float)iy;
+
+    int time_seed = (int)frame;
+    float v00 = rand_hash(ix, iy, time_seed, seed_offset);
+    float v10 = rand_hash(ix + 1, iy, time_seed, seed_offset);
+    float v01 = rand_hash(ix, iy + 1, time_seed, seed_offset);
+    float v11 = rand_hash(ix + 1, iy + 1, time_seed, seed_offset);
+
+    float fx_s = fx * fx * (3.0f - 2.0f * fx);
+    float fy_s = fy * fy * (3.0f - 2.0f * fy);
+
+    float vx0 = _mix(v00, v10, fx_s);
+    float vx1 = _mix(v01, v11, fx_s);
+    return _mix(vx0, vx1, fy_s);
+}
+
+// Light-weight function: Generates Grain Texture ONLY (No internal Clumping calc)
+__DEVICE__ float get_grain_texture(int x, int y, float frame, float grain_size, float ratio, float smooth_val, int seed, int algorithm) {
+    //Scaling based on grain aspect ratio
+    float scale_x = _sqrtf(ratio);
+    float scale_y = 1.0f / scale_x;
+
+    float size_x = _fmaxf(0.01f, grain_size * scale_x);
+    float size_y = _fmaxf(0.01f, grain_size * scale_y);
+
+    float hf_x = (float)x / size_x;
+    float hf_y = (float)y / size_y;
+    return get_vari_smooth_noise(hf_x, hf_y, frame, seed, smooth_val, algorithm);
+}
+
+__DEVICE__ float3 get_scanner_noise_rgb(int x, int y, float frame, float scale_x, float scale_y, float chroma_amt) {
+    float sx = (float)x / scale_x;
+    float sy = (float)y / scale_y;
+
+    // I use '1' (Fast Noise) by default for the scanner for performance.
+    // Set it to '0' if we want Gaussian here.
+    float n_r = get_vari_smooth_noise(sx, sy, frame, 7777, 0.2f, 1);
+    float n_g = get_vari_smooth_noise(sx, sy, frame, 8888, 0.2f, 1);
+    float n_b = get_vari_smooth_noise(sx, sy, frame, 9999, 0.2f, 1);
+
+    float luma_noise = n_r;
+    float3 noise_rgb = make_float3(n_r, n_g, n_b);
+    float3 noise_mono = make_float3(luma_noise, luma_noise, luma_noise);
+    float3 res;
+    res.x = _mix(noise_mono.x, noise_rgb.x, chroma_amt);
+    res.y = _mix(noise_mono.y, noise_rgb.y, chroma_amt);
+    res.z = _mix(noise_mono.z, noise_rgb.z, chroma_amt);
+    return res;
+}
+
+__DEVICE__ float get_exposure_response_mask(float luma, float low_stops, float high_stops, float low_softness, float high_softness, float resp_low_str, float resp_high_str) {
+    float delta_log = luma - LOG8P413_PIVOT;
+    float stops_rel = delta_log / LOG8P413_STOP_SCALE;
+    float low_boundary = -1.0f * low_stops;
+    float low_mix = 1.0f - smoothstep_f(low_boundary - low_softness, low_boundary, stops_rel);
+    float high_boundary = high_stops;
+    float high_mix = smoothstep_f(high_boundary, high_boundary + high_softness, stops_rel);
+    float response = 1.0f;
+    response = mix_f(response, resp_low_str, low_mix);
+    response = mix_f(response, resp_high_str, high_mix);
+    return response;
+}
+
+// --------------------------------------------------------------------------------
+// --- MAIN TRANSFORM -------------------------------------------------------------
+// --------------------------------------------------------------------------------
+
+
+__DEVICE__ float3 transform(int p_Width, int p_Height, int p_X, int p_Y, __TEXTURE__ p_TexR, __TEXTURE__ p_TexG, __TEXTURE__ p_TexB)
+{
+    // 1. Fetch current pixel values (required by the current signature)
+    float p_R = _tex2D(p_TexR, p_X, p_Y);
+    float p_G = _tex2D(p_TexG, p_X, p_Y);
+    float p_B = _tex2D(p_TexB, p_X, p_Y);
+
+    // --- SEED MODE LOGIC ---
+    // SEED_IMG_TIME (0): image seed + frame animation (default)
+    // SEED_IMG_ONLY (1): image seed, no frame animation
+    // SEED_TIME_ONLY (2): no image seed, frame animation only
+    // SEED_FREEZE (3): no image seed, no frame animation (frozen grain)
+    int image_seed_offset = 0;
+    bool use_image_seed = (seed_mode == 0 || seed_mode == 1);
+    bool use_frame_time = (seed_mode == 0 || seed_mode == 2);
+
+    if (use_image_seed) {
+        int s1_x = min(SEED_POS_A_X, p_Width - 1);
+        int s1_y = min(SEED_POS_A_Y, p_Height - 1);
+        float val_1 = _tex2D(p_TexR, s1_x, s1_y);
+        int s2_x = min(SEED_POS_B_X, p_Width - 1);
+        int s2_y = min(SEED_POS_B_Y, p_Height - 1);
+        float val_2 = _tex2D(p_TexG, s2_x, s2_y);
+        image_seed_offset = (int)((val_1 * 65537.0f) + (val_2 * 32771.0f));
+    }
+
+    int final_seed = global_seed + image_seed_offset;
+
+    float3 rgb = make_float3(p_R, p_G, p_B);
+    float frame_idx = use_frame_time ? (float)TIMELINE_FRAME_INDEX : 0.0f;
+
+    // --- 1. PIPELINE INPUT: Normalize to OSD Log8P413 / OSD Wide Gamut ---
+
+    bool skip_transform = (working_curve == osdlog8p413 && working_gamut == osdwg);
+
+    if (!skip_transform) {
+        // A. Input Curve -> Linear
+        rgb = apply_curve_to_lin(rgb, working_curve);
+
+        // B. Input Gamut -> OSDwg (Linear)
+        // Convert Input -> XYZ
+        rgb = apply_gamut_to_xyz(rgb, working_gamut);
+        // Apply CAT (Input White -> D65) if needed
+        rgb = apply_cat_cst(rgb, working_gamut, osdwg);
+        // Convert XYZ -> OSDwg
+        rgb = xyz_to_osdwg(rgb);
+
+        // C. Linear -> OSD Log8P413
+        rgb = lin_to_osdlog8p413(rgb);
+    }
+    // Now 'rgb' is in OSD Log8P413 / OSD Wide Gamut
+
+
+    // --- 2. GRAIN PROCESSING (Internal Logic unchanged) ---
+    // This runs in the Density Domain (Log)
+
+    // Gray Plate Vis (Must happen AFTER normalization for correct grey, but BEFORE grain)
+    // If View Gray Plate is on, we override the RGB with OSD Log Grey.
+    if (view_gray_plate) {
+        // Create Linear Ramp or Grey
+        float3 gray_lin;
+        float norm_x = (float)p_X / (float)(p_Width - 1);
+        float norm_y = (float)p_Y / (float)(p_Height - 1);
+
+        if (norm_y < 0.25f) {
+             // Ramp: -6 to +6 Stops around 0.18
+             float stops = (norm_x - 0.5f) * 12.0f;
+             float val_lin = 0.18f * _powf(2.0f, stops);
+             gray_lin = make_float3(val_lin, val_lin, val_lin);
+        } else {
+             gray_lin = make_float3(0.18f, 0.18f, 0.18f);
+        }
+        // Convert this linear grey to our working log space
+        rgb = lin_to_osdlog8p413(gray_lin);
+    }
+
+    // Luma for response (Log)
+    float luma_log = _fmaxf(rgb.x, _fmaxf(rgb.y, rgb.z));
+
+    // --- GEOMETRY AND RESOLUTION SCALING ---
+    float resolution_scale_factor = (float)p_Height / REF_HEIGHT;
+    float actual_res_factor = pixel_sized_grain ? 1.0f : resolution_scale_factor;
+
+    // --- LOW-RESOLUTION GRAIN COMPENSATION ---
+    // Fires ONLY at low resolution: reduces grain strength when the cell is under
+    // the pixel grid (small Grain Size at HD/2K). UHD / 8K are left untouched.
+    float lowres_mult = 1.0f;
+    if (lowres_match && resolution_scale_factor < LOWRES_RES_MAX) {
+        float lowres_cell = _mix(0.5f, 4.0f, _powf(grain_size, 2.1f)) * actual_res_factor;
+        lowres_mult = _clampf(lowres_cell / LOWRES_CELL_REF, LOWRES_FMIN, 1.0f);
+    }
+
+    // Params
+    // Softness contrast compensation.
+    float soft_contrast_mult;
+    if (grain_soft <= 0.5f) {
+        soft_contrast_mult = 1.0f + grain_soft;
+    } else {
+        float comp_t = (grain_soft - 0.5f) * 2.0f;
+        soft_contrast_mult = SOFT_COMP_A
+            + SOFT_COMP_B * comp_t
+            + SOFT_COMP_C * comp_t * comp_t
+            + SOFT_COMP_D * comp_t * comp_t * comp_t
+            + SOFT_COMP_E * comp_t * comp_t * comp_t * comp_t;
+    }
+    float p_grain_str = (grain_str * 0.008f) * lowres_mult * soft_contrast_mult;
+    float p_grain_size_remap = _powf(grain_size, 2.1f);
+    float p_grain_size = _mix(0.5f, 4.0f, p_grain_size_remap) * actual_res_factor;
+
+    float p_smooth = _clampf(grain_soft, 0.0f, 1.0f);
+    float p_shape_ratio = grain_aspect_ratio;
+
+    float p_clump_str = clump_str;
+    float p_clump_ratio = clump_ratio;
+    float p_clump_dens = clump_dens;
+
+    // Quadratic Gains
+    float p_resp_low_str = resp_low_str * resp_low_str;
+    float p_resp_high_str = resp_high_str * resp_high_str;
+
+    float p_scan_scale = scanner_size * actual_res_factor;
+
+    // Zoning
+    float zoning_factor = get_zoning_factor(p_X, p_Y, (float)p_Width, (float)p_Height, pz_spatial_scale, frame_idx, p_shape_ratio, global_seed);
+    zoning_factor *= pz_spatial_mix;
+    zoning_factor = _fmaxf(0.0f, zoning_factor);
+
+    if (view_zoning_matte) {
+        return make_float3(zoning_factor, zoning_factor, zoning_factor);
+    }
+
+    if (pz_enable) {
+        float process_rand_str = get_frame_random(frame_idx, 123);
+        float process_rand_size = get_frame_random(frame_idx, 456);
+        float mod_term_str = (process_rand_str - 0.5f) * pz_temp_str * 1.0f;
+        float mod_term_size = (process_rand_size - 0.5f) * pz_temp_str * 0.1f;
+        float str_mod_factor;
+        float size_mod_factor;
+        if (pz_enable_zones) {
+            str_mod_factor = 1.0f + mod_term_str * zoning_factor;
+            size_mod_factor = 1.0f + mod_term_size * zoning_factor;
+        } else {
+            str_mod_factor = 1.0f + mod_term_str * 1.0f;
+            size_mod_factor = 1.0f + mod_term_size * 1.0f;
+        }
+        p_grain_str *= str_mod_factor;
+        p_grain_size *= size_mod_factor;
+    }
+
+    // Presets
+    if (film_preset == FINE_GRAIN) {
+        p_grain_size *= 0.5f;
+        p_grain_str *= 1.5f;
+        p_clump_str *= 0.5f;
+    }
+    else if (film_preset == FAST_GRAIN) {
+        p_grain_size *= 1.3f;
+        p_grain_str *= 1.5f;
+        p_clump_str *= 1.2f;
+    }
+
+    // Response Mask
+    float response_mask = get_exposure_response_mask(luma_log, resp_low_offset, resp_high_offset, resp_low_soft, resp_high_soft, p_resp_low_str, p_resp_high_str);
+
+    float p_grain_ratio = grain_aspect_ratio;
+
+    // --- V0017a OPTIMIZED GRAIN ENGINE ---
+    // Optimization: Calculate Clumping Map ONCE per pixel (Shared by all channels)
+    // Quality: Calculate Grain Texture independently per channel (Preserves OSD V0017 Look)
+
+    // 1. Calculate Shared Clumping Map (The heavy lifting)
+    float clump_ratio_x = _sqrtf(p_grain_ratio);
+    float clump_ratio_y = 1.0f / clump_ratio_x;
+
+    float clump_scale_factor = p_grain_size * p_clump_ratio * 5.0f;
+    float clump_scale_x = clump_scale_factor * clump_ratio_x;
+    float clump_scale_y = clump_scale_factor * clump_ratio_y;
+
+    float2 uv_clump = make_float2((float)p_X / clump_scale_x, (float)p_Y / clump_scale_y);
+
+    // Heavy call happens here only once:
+    float clump_raw = get_worley_clump_map(uv_clump, frame_idx, final_seed);
+    float clump_threshold = (1.0f - p_clump_dens) * 0.6f;
+
+    // --- OPTICAL FUSION (MACRO SOFTNESS) ---
+    // The grain_soft slider controls the physical boundary of the clumps.
+    // No resolution division: Worley UV space is already resolution-independent,
+    // so edge width in UV space gives identical visual density in HD and UHD.
+    float clump_edge_width = _mix(0.15f, 1.2f, grain_soft);
+    float clump_mask = smoothstep_f(clump_threshold, clump_threshold + clump_edge_width, clump_raw);
+    if (view_clump_matte) {
+        return make_float3(clump_mask, clump_mask, clump_mask);
+    }
+    float clump_gain = p_clump_str * 3.0f;
+
+    // 2. Calculate Independent Channels (Lightweight Gaussian)
+    // We apply spatial offsets (+100) to seeds/coordinates to ensure R,G,B texture independence
+    float p_seed_r = (float)final_seed;
+    float p_seed_g = (float)final_seed + 1234.0f;
+    float p_seed_b = (float)final_seed + 5678.0f;
+
+    float base_r = get_grain_texture(p_X + 100, p_Y, frame_idx, p_grain_size, p_grain_ratio, p_smooth, (int)p_seed_r, 0);
+    float base_g = get_grain_texture(p_X, p_Y - 100, frame_idx, p_grain_size, p_grain_ratio, p_smooth, (int)p_seed_g, 0);
+    float base_b = get_grain_texture(p_X - 100, p_Y + 100, frame_idx, p_grain_size, p_grain_ratio, p_smooth, (int)p_seed_b, 0);
+
+    // Apply RGB Balance (Option B: per-channel strength multiplier, 1.0 = neutral)
+    base_r *= rgb_balance_r;
+    base_g *= rgb_balance_g;
+    base_b *= rgb_balance_b;
+
+// 3. Apply Clumping to Noise
+    float noise_r = base_r + base_r * clump_mask * clump_gain;
+    float noise_g = base_g + base_g * clump_mask * clump_gain;
+    float noise_b = base_b + base_b * clump_mask * clump_gain;
+
+    // 4. Final Mixing & Chroma Density
+    float3 noise_vec;
+    float noise_luma_avg = (noise_r + noise_g + noise_b) * 0.333333f;
+
+    // Mix Chroma (Standard)
+    noise_vec.x = _mix(noise_luma_avg, noise_r, grain_chroma);
+    noise_vec.y = _mix(noise_luma_avg, noise_g, grain_chroma);
+    noise_vec.z = _mix(noise_luma_avg, noise_b, grain_chroma);
+
+    // CHROMA DENSITY
+    // Based on the grain's own color (not image saturation):
+    // the more colorful the grain at this pixel, the more its density is pulled down.
+    if (sat_density > 0.0f) {
+        float max_chan = _fmaxf(noise_vec.x, _fmaxf(noise_vec.y, noise_vec.z));
+        float min_chan = _fminf(noise_vec.x, _fminf(noise_vec.y, noise_vec.z));
+
+        // Calculate the "color purity" (Delta) of the grain at this pixel
+        float saturation_delta = max_chan - min_chan;
+
+        // Apply a negative bias proportional to saturation
+        // The 0.5 factor scales the effect to be gradual and controllable
+        float density_bias = saturation_delta * sat_density * 0.5f;
+
+        noise_vec.x -= density_bias;
+        noise_vec.y -= density_bias;
+        noise_vec.z -= density_bias;
+    }
+    // ---------------------------------------------------------
+
+    // Apply Grain (Log Additive)
+    float3 grain_signal = noise_vec * p_grain_str * response_mask;
+    rgb.x += grain_signal.x;
+    rgb.y += grain_signal.y;
+    rgb.z += grain_signal.z;
+
+
+    // --- 3. PIPELINE OUTPUT: OSD Log -> Linear -> Output Space ---
+
+    // A. OSD Log -> Linear (Internal)
+    rgb = osdlog8p413_to_lin(rgb);
+
+// B. Scanner Noise (Linear Additive)
+
+    if (scanner_str > 0.0f) {
+        // If checkerbox checked : use aspect ratio value
+        // If not, use square pixel
+        float current_scan_ratio = scanner_use_ratio ? p_grain_ratio : 1.0f;
+
+
+        float scan_scale_x = p_scan_scale * _sqrtf(current_scan_ratio);
+        float scan_scale_y = p_scan_scale * (1.0f / _sqrtf(current_scan_ratio));
+
+        float3 scan_noise_rgb = get_scanner_noise_rgb(p_X, p_Y, frame_idx, scan_scale_x, scan_scale_y, scanner_chroma);
+        float3 scan_val = scan_noise_rgb * scanner_str * 0.005f;
+        rgb.x += scan_val.x;
+        rgb.y += scan_val.y;
+        rgb.z += scan_val.z;
+    }
+
+    // C. Linear (OSDwg) -> Output Space
+    if (!skip_transform) {
+        // OSDwg -> XYZ
+        rgb = osdwg_to_xyz(rgb);
+
+        // CAT (D65 -> Output White)
+        rgb = apply_cat_cst(rgb, osdwg, working_gamut);
+
+        // XYZ -> Output Gamut
+        rgb = apply_xyz_to_gamut(rgb, working_gamut);
+
+        // Linear -> Output Curve
+        rgb = apply_lin_to_curve(rgb, working_curve);
+    } else {
+        // If skip is true, we are in Linear OSDwg (from step A)
+        // But user asked for OSDLog output. So revert to Log.
+        rgb = lin_to_osdlog8p413(rgb);
+    }
+
+    // --- 4. UI VISUALIZATIONS ---
+
+    // View Response Curve
+    if (view_resp_curve) {
+        float norm_x = (float)p_X / (float)(p_Width - 1);
+        float norm_y = (float)p_Y / (float)(p_Height - 1);
+
+        // Define HUD Area (Floating Window - 40% Height)
+        float hud_top = 1.0f;
+        float hud_bot = 0.6f;
+        float hud_left = 0.0f;
+        float hud_right = 1.0f;
+
+        if (norm_y < hud_top && norm_y > hud_bot && norm_x > hud_left && norm_x < hud_right) {
+
+            // Map coordinates to Graph space
+            // NOTE: Invert Y axis again to match original "Up is More" logic if host uses Top-Down Y.
+            float vis_y = 1.0f - (norm_y - hud_bot) / (hud_top - hud_bot);
+            float vis_x = (norm_x - hud_left) / (hud_right - hud_left);
+
+            // Background Dimming (0.8 opacity dark box)
+            rgb = _mix(rgb, make_float3(0.02f, 0.02f, 0.02f), 0.8f);
+
+            // Calculate Curve
+            float stops_x = (vis_x - 0.5f) * 16.0f; // -8 to +8 Stops
+            float low_boundary = -1.0f * resp_low_offset;
+            float low_mix = 1.0f - smoothstep_f(low_boundary - resp_low_soft, low_boundary, stops_x);
+            float high_boundary = resp_high_offset;
+            float high_mix = smoothstep_f(high_boundary, high_boundary + resp_high_soft, stops_x);
+
+            float response = 1.0f;
+            response = mix_f(response, p_resp_low_str, low_mix);
+            response = mix_f(response, p_resp_high_str, high_mix);
+
+            // Map response value to graph Y (Piece-wise Linear)
+            // Range 0.0 Gain -> 0.05 Y (Visible floor)
+            // Range 1.0 Gain -> 0.50 Y (Center)
+            // Range 4.0 Gain -> 0.95 Y (Visible ceiling)
+            float graph_val;
+            if (response <= 1.0f) {
+                graph_val = 0.05f + response * 0.45f;
+            } else {
+                graph_val = 0.5f + (response - 1.0f) * 0.15f; // (0.45 / 3.0)
+            }
+
+            // --- DRAWING ---
+
+            // 1. Grid Lines (Ticks & Markers)
+            float grid_alpha = 0.0f;
+
+            // Unity Gain Line (Horizontal at 0.5)
+            if (_fabs(vis_y - 0.5f) < 0.002f) grid_alpha = 0.4f;
+
+            // Mid Grey Line (Vertical Center)
+            if (_fabs(vis_x - 0.5f) < 0.001f) grid_alpha = 0.6f;
+
+            // Vertical Stop Markers (Integer Stops)
+            float stop_phase = _fabs(fract_f(stops_x + 0.5f) - 0.5f);
+
+            // Trigger very thin line (approx 1-2px relative to 16 stops width)
+            if (stop_phase < 0.015f) {
+                // Draw faint vertical line everywhere (10% opacity)
+                grid_alpha = _fmaxf(grid_alpha, 0.1f);
+
+                // Draw Brighter Tick Marks near center axis (HUD Style)
+                if (_fabs(vis_y - 0.5f) < 0.02f) grid_alpha = _fmaxf(grid_alpha, 0.5f);
+
+                // Major stops (-4, +4) slightly more visible (20% opacity)
+                if (_fabs(_fabs(stops_x) - 4.0f) < 0.1f) grid_alpha = _fmaxf(grid_alpha, 0.2f);
+            }
+
+            rgb = _mix(rgb, make_float3(1.0f, 1.0f, 1.0f), grid_alpha);
+
+            // 2. The Curve (Anti-aliased Line + Glow)
+            float dist = _fabs(vis_y - graph_val);
+            float line_width = 0.003f;
+            float line_alpha = 1.0f - smoothstep_f(0.0f, line_width, dist);
+            float glow_alpha = (1.0f - smoothstep_f(0.0f, line_width * 4.0f, dist)) * 0.3f;
+
+            // 3. Fill Under Curve (Gradient)
+            float fill_alpha = 0.0f;
+            if (vis_y < graph_val) {
+                fill_alpha = 0.2f * (vis_y / graph_val); // Fade to bottom
+            }
+
+            // Composite Colors (Golden/Amber HUD Style)
+            float3 hud_color = make_float3(1.0f, 0.7f, 0.2f); // Amber
+            float3 fill_color = make_float3(1.0f, 0.5f, 0.0f); // Darker Orange
+
+            rgb = _mix(rgb, fill_color, fill_alpha);
+            rgb = _mix(rgb, hud_color, _fmaxf(line_alpha, glow_alpha));
+        }
+    }
+
+    return rgb;
+}

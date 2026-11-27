@@ -24,7 +24,7 @@ ___
 | DCTL | Version | What it does |
 |---|---|---|
 | [OSD Transform](dctls/osd_transform/) | v2.4.0 · v2.5.0 | Color space transform, built around my own working space: OSDwcs. |
-| [OSD Film Grain](dctls/osd_film_grain/) | v2.0.0: **open source** | A procedural film-grain look, built in a log density domain. Not a scientific film emulation. |
+| [OSD Film Grain](dctls/osd_film_grain/) | v2.1.0: **open source** | A procedural film-grain look, built in a log density domain. Not a scientific film emulation. |
 | [OSD Contrast](dctls/osd_contrast/) | v1.0.0 | Cubic spline contrast around a pivot, with auto slopes. |
 | [OSD Halation](dctls/osd_halation/) | v1.0.0 | Warm film halation glow around the highlights. |
 | [OSD Balance](dctls/osd_balance/) | v1.0.0 | Quick balancing: exposure, contrast, temperature, tint. |
