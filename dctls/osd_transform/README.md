@@ -72,7 +72,7 @@ The false color is scene-referred, not display-referred. It tells you where the 
 
 ## Install
 
-1. Copy the `.dctl` or `.dctle` file from this folder into your Resolve DCTL folder. As with every DCTL in this repo, **drop the last `.0` from the filename** (e.g. `v2.0.0` → `v2.0`), see the note in the repo root README.
+1. Copy the `.dctl` or `.dctle` file from this folder into your Resolve DCTL folder. As with every DCTL in this repo, **drop the patch number from the filename** (e.g. `v2.5.2` → `v2.5`), see the note in the repo root README.
 2. Restart Resolve.
 3. Color page → OpenFX → DCTL → [DCTL NAME].
 

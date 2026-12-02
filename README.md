@@ -9,11 +9,11 @@ Most of them are shipped **encrypted** (`.dctle`). You can use them, but you can
 
 
 > [!IMPORTANT]
-> **When you drop a `.dctl` or `.dctle` into your Resolve DCTL folder, remove the last `.0` from the name.**
+> **When you drop a `.dctl` or `.dctle` into your Resolve DCTL folder, drop the patch number from the name.**
 >
-> `OSD Transform v2.5.0.dctle` → `OSD Transform v2.5.dctle`
+> `OSD Transform v2.5.2.dctle` → `OSD Transform v2.5.dctle`
 >
-> The last number is only a patch number. For example, going from `v1.0.0` to `v1.0.5` doesn't change how Resolve reads the DCTL, and it doesn't change how the image is rendered. So dropping the last `.0` is safe.
+> The last number is only a patch number. For example, going from `v1.0.0` to `v1.0.5` doesn't change how Resolve reads the DCTL, and it doesn't change how the image is rendered. So dropping the patch number is safe.
 >
 > When you keep the full number, every patch release shows up as a brand new DCTL in your list, and the nodes you already have won't see the update. Keep the name short and stable, and the update happens in place.
 
@@ -23,7 +23,7 @@ ___
 
 | DCTL | Version | What it does |
 |---|---|---|
-| [OSD Transform](dctls/osd_transform/) | v2.4.0 · v2.5.0 | Color space transform, built around my own working space: OSDwcs. |
+| [OSD Transform](dctls/osd_transform/) | v2.4.0 · v2.5.2 | Color space transform, built around my own working space: OSDwcs. |
 | [OSD Film Grain](dctls/osd_film_grain/) | v2.1.0: **open source** | A procedural film-grain look, built in a log density domain. Not a scientific film emulation. |
 | [OSD Contrast](dctls/osd_contrast/) | v1.0.0 | Cubic spline contrast around a pivot, with auto slopes. |
 | [OSD Halation](dctls/osd_halation/) | v1.0.0 | Warm film halation glow around the highlights. |
