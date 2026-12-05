@@ -40,7 +40,9 @@ Most of these DCTLs are built around a working color space I made for my own gra
 - **OSD Log8P413**: 8 printer-light points equal 1 stop, and middle gray sits at 0.413. Inside the log segment, one printer light is 7.5 code values and one stop is 60.
 - **OSD Wide Gamut**: contains AWG3, AWG4, S-Gamut3.Cine, ACES AP1, Rec.709, Rec.2020 and P3.
 
-That is why the pivot of OSD Contrast and OSD Balance defaults to 0.413. The primaries, the matrices and the reference tables are in the [white paper](https://github.com/OSDanger/osd-working-color-space/blob/main/docs/OSD%20Working%20Color%20Space%20-%20White%20Paper.md).
+That is why the pivot of OSD Contrast and OSD Balance defaults to 0.413.
+
+**White paper**: [OSD Working Color Space — White Paper](https://github.com/OSDanger/osd-working-color-space/blob/main/docs/OSD%20Working%20Color%20Space%20-%20White%20Paper.md) — primaries, matrices, transfer function, reference tables. Spec repo: [osd-working-color-space](https://github.com/OSDanger/osd-working-color-space).
 
 The DCTLs run in other working spaces as well: each one has a curve selector, and OSD Transform takes both a curve and a gamut.
 
