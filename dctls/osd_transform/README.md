@@ -2,7 +2,7 @@
 
 The centerpiece of this project.
 
-It works similarly to the Color Space Transform OFX in Resolve, but expands on it with my custom color space: the OSDwcs (OSD Working Color Space), currently in development.
+It works similarly to the Color Space Transform OFX in Resolve, but expands on it with my custom color space: the [OSDwcs](https://github.com/OSDanger/osd-working-color-space) (OSD Working Color Space), published as v1.0.0.
 
 ## The OSDwcs
 
@@ -10,7 +10,7 @@ It works similarly to the Color Space Transform OFX in Resolve, but expands on i
 
 **OSD Wide Gamut** is a custom wide gamut. It was designed to encompass the main industry gamuts: AWG3, AWG4, S-Gamut3.cine, ACES AP1, Rec.709, Rec.2020 and P3.
 
-A white paper with the full specification will eventually be released.
+The full specification — primaries, matrices, transfer function and reference tables — is in the [white paper](https://github.com/OSDanger/osd-working-color-space/blob/main/docs/OSD%20Working%20Color%20Space%20-%20White%20Paper.md).
 
 ## Controls
 

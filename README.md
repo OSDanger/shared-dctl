@@ -2,7 +2,7 @@
 
 A collection of my personal DCTLs that I'm making available to the community.
 
-They are built with the idea of being used inside my own color space: OSDwcs (more information and white paper to come soon).
+They are built around a color space of my own: [OSDwcs](https://github.com/OSDanger/osd-working-color-space) (OSD Working Color Space). The white paper, the reference tables and the IDT DCTLs all live in that repo.
 
 Most of them are shipped **encrypted** (`.dctle`). You can use them, but you can't read the source.
 **OSD Film Grain is now open source**. The full `.dctl` source is included in this repo. More will follow over time.
@@ -30,6 +30,21 @@ ___
 | [OSD Balance](dctls/osd_balance/) | v1.0.0 | Quick balancing: exposure, contrast, temperature, tint. |
 
 Each folder has its own README with the full description and the complete control list.
+
+___
+
+## Built for OSDwcs
+
+These DCTLs are not general-purpose tools that happen to run in a working space of mine. They were written for it.
+
+[OSDwcs](https://github.com/OSDanger/osd-working-color-space) is a scene-referred working color space, published as v1.0.0:
+
+- **OSD Log8P413**: a log curve where **8 printer-light points equal 1 stop**, and middle gray lands at **0.413**. Inside the log segment, one printer light is always 7.5 code values and one stop is always 60.
+- **OSD Wide Gamut**: a wide gamut that contains AWG3, AWG4, S-Gamut3.Cine, ACES AP1, Rec.709, Rec.2020 and P3.
+
+What it buys is a grade where offset moves in exact steps. So the pivot of OSD Contrast and OSD Balance defaults to 0.413, OSD Film Grain is added in that same log density domain, and OSD Halation thresholds on a curve whose top end is predictable: the tools and the space agree on the same numbers.
+
+Every DCTL here also exposes other working spaces (ACEScct, DaVinci Intermediate, ARRI LogC3 and LogC4, and so on), so they run outside OSDwcs too. They just behave best inside it.
 
 ___
 

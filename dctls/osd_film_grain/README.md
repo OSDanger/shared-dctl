@@ -1,6 +1,6 @@
 # OSD Film Grain
 
-A film-grain DCTL that I use with my own color space, OSDwcs. It can also be used with other common color spaces.
+A film-grain DCTL that I use with my own color space, [OSDwcs](https://github.com/OSDanger/osd-working-color-space). It can also be used with other common color spaces.
 
 This is **not** a scientific film-emulation tool. There's no silver-halide model and no measured stock response in here. 
 It's a procedural grain I built to my own taste, shaped by eye until I liked how it looked, not necessarily to reproduce the physics of film.
